@@ -15,6 +15,8 @@ app.get("/api/health", (req, res) => {
 app.use("/api/auth", require("./routes/auth").router);
 app.use("/api/me", require("./routes/me"));
 app.use("/api/inventory", require("./routes/inventory"));
+app.use("/api/budget", require("./routes/budget"));
+app.use("/api/transactions", require("./routes/transactions"));
 
 // Every error uses the shape agreed in the API contract
 app.use((err, req, res, next) => {

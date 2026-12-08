@@ -1,0 +1,70 @@
+# Runs on every push and pull request: API tests with coverage (NFR-6, fails under 90% of lines),
+# a type check and web build of the app, then the browser tests (D4, D5) against a local build.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: backend/coverage
+
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: EXPO_PUBLIC_API_URL= npx expo export -p web --output-dir ../public
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: public
+
+  browser:
+    needs: [api, app]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: public
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix ui-tests && npx --prefix ui-tests playwright install --with-deps chromium
+      # The API serves the built app too (SERVE_WEB), on one origin like Vercel. PGlite, no secrets.
+      - run: |
+          SERVE_WEB=public PORT=4000 node backend/src/server.js &
+          npx --yes wait-on http://localhost:4000/api/health
+      - run: npm test --prefix ui-tests
+        env:
+          BASE_URL: http://localhost:4000

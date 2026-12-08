@@ -14,6 +14,7 @@ export const PRIMARY = [
 
 export const SECONDARY = [
   { href: '/budget', label: 'Budget' },
+  { href: '/nutrition', label: 'Nutrition' },
   { href: '/alerts', label: 'Alerts' },
   { href: '/profile', label: 'You' },
 ] as const;

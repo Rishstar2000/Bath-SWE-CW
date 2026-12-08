@@ -84,10 +84,13 @@ const toPence = (pounds) => (Number.isFinite(Number(pounds)) && Number(pounds) >
 export function pickBest(item, results) {
   const scored = results
     .map((r) => ({ r, score: matchScore(item, r), pence: toPence(r.price) }))
-    .filter((x) => x.score > 0 && x.pence && x.r.isAvailable !== false && x.r.isInStock !== false);
+    .filter((x) => x.score > 0 && x.pence && x.r.isAvailable !== false);
   if (!scored.length) return null;
   const top = Math.max(...scored.map((x) => x.score));
-  const best = scored.filter((x) => x.score >= top - 2).sort((a, b) => a.pence - b.pence)[0];
+  // In-stock first, then cheapest. An out-of-stock match is kept (FR-5.1 shows it) only when
+  // nothing comparable is in stock.
+  const out = (x) => (x.r.isInStock === false ? 1 : 0);
+  const best = scored.filter((x) => x.score >= top - 2).sort((a, b) => out(a) - out(b) || a.pence - b.pence)[0];
   const r = best.r;
   const was = toPence(r.wasPrice);
   return {
@@ -99,6 +102,8 @@ export function pickBest(item, results) {
     promotion: r.promotion || null,
     unitPriceText: r.unitPriceText || null,
     url: r.url || null,
+    // Stock, where the shop gives it (Sainsbury's, Morrisons, Lidl): true, false or unknown.
+    inStock: r.isInStock ?? r.isAvailable ?? null,
     scrapedAt: r.scrapedAt || new Date().toISOString(),
   };
 }
@@ -234,6 +239,7 @@ export function toPrice(chainKey, itemKey, live) {
     promotion: live.promotion,
     unitPriceText: live.unitPriceText,
     url: live.url,
+    inStock: live.inStock ?? null,
     source: `${chain?.name ?? chainKey} website, via ${LIVE_SOURCE}`,
     sourceType: 'live',
     asOf: String(live.scrapedAt).slice(0, 10),

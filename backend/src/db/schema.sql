@@ -122,3 +122,55 @@ CREATE TABLE IF NOT EXISTS notifications (
   read_at timestamptz,
   UNIQUE (user_id, dedupe_key)
 );
+
+-- ---------- Added for FR-1.1/1.2, FR-3.1/3.2, meal feedback and households ----------
+-- Daily nutrition targets (not health data: no diagnosis, just goals the user picks).
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS kcal_target integer;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS protein_target integer;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS fibre_target integer;
+-- Shop-mix preferences (FR-4.2): how the user ranks price, number of shops and distance.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS route_prefs jsonb;
+
+-- What an item cost, where it came from, and whether flatmates may use it (FR-3.1).
+ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS price_pence integer;
+ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS source text;
+ALTER TABLE inventory_items ADD COLUMN IF NOT EXISTS shared boolean NOT NULL DEFAULT false;
+
+-- Meals eaten, with their estimated nutrition, so weeks can be compared (FR-1.2).
+CREATE TABLE IF NOT EXISTS meal_log (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  eaten_on date NOT NULL,
+  slot text NOT NULL,
+  recipe_id text NOT NULL,
+  name text NOT NULL,
+  kcal integer NOT NULL,
+  protein integer NOT NULL,
+  carbs integer NOT NULL,
+  fat integer NOT NULL,
+  fibre integer NOT NULL,
+  UNIQUE (user_id, eaten_on, slot)
+);
+CREATE INDEX IF NOT EXISTS meal_log_user_idx ON meal_log(user_id, eaten_on);
+
+-- Likes and dislikes steer next week's plan.
+CREATE TABLE IF NOT EXISTS recipe_feedback (
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipe_id text NOT NULL,
+  liked boolean NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, recipe_id)
+);
+
+-- Shared households: flatmates see each other's shared pantry items and this week's purchases.
+CREATE TABLE IF NOT EXISTS households (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  code text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS household_members (
+  user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  household_id uuid NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  joined_at timestamptz NOT NULL DEFAULT now()
+);

@@ -1,9 +1,14 @@
 // getRoute(from, to): walking route from the OSRM foot profile hosted by openstreetmap.de (free, no key).
 const UA = 'Scran/1.0 (University of Bath CM22007 student project)';
 
-export async function getRoute(from, to, { mode = 'foot', fetchImpl = fetch } = {}) {
+export async function getRoute(from, to, opts = {}) {
+  return getMultiRoute([from, to], opts);
+}
+
+// A route through several points in order: home, shop A, shop B (FR-4.2 shop mixes).
+export async function getMultiRoute(points, { mode = 'foot', fetchImpl = fetch } = {}) {
   const profile = mode === 'bike' ? 'routed-bike' : mode === 'car' ? 'routed-car' : 'routed-foot';
-  const coords = `${from.lng},${from.lat};${to.lng},${to.lat}`;
+  const coords = points.map((p) => `${p.lng},${p.lat}`).join(';');
   const url = `https://routing.openstreetmap.de/${profile}/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
   const res = await fetchImpl(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error(`Routing service returned ${res.status}`);
@@ -32,6 +37,8 @@ function describe(step) {
       return `Head ${m.bearing_after != null ? compass(m.bearing_after) : 'off'}${step.name ? ` on ${step.name}` : ''}`;
     case 'arrive':
       return 'Arrive at the shop';
+    case 'waypoint':
+      return 'Arrive at the first shop';
     case 'turn':
     case 'end of road':
     case 'fork':

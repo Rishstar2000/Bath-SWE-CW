@@ -10,7 +10,7 @@ const NOT_MAINS = new Set(['Dessert', 'Side', 'Starter', 'Breakfast']);
 
 // TheMealDB files some condiments under main categories ("Red onion pickle" is Vegan).
 // A dish whose head noun is a condiment is not a meal, unless it is "X in/with Y sauce".
-const CONDIMENT = /\b(jam|pickles?|sauce|chutney|relish|dressing|dip|salsa|marmalade|syrup|stock|broth|paste|mayo|mayonnaise|butter|spread|seasoning|marinade|vinaigrette|pesto|sauerkraut|kimchi|slaw|coleslaw|raita|hummus|houmous|guacamole|gravy|compote|curd|ketchup)$/i;
+const CONDIMENT = /\b(jam|pickles?|sauce|chutney|relish|dressing|dip|salsa|marmalade|syrup|stock|broth|paste|mayo|mayonnaise|butter|spread|seasoning|marinade|vinaigrette|pesto|sauerkraut|kimchi|slaw|coleslaw|raita|hummus|houmous|guacamole|gravy|compote|curd|ketchup|oil|vinegar|glaze|rub|sugar|bread|breads|naan|flatbreads?|pitta|chapati|roti)$/i;
 export function isCondiment(name = '') {
   const parts = [name.replace(/\(.*?\)/g, ''), ...(name.match(/\((.*?)\)/g) || []).map((p) => p.slice(1, -1))];
   return parts.some((p) => {
@@ -57,9 +57,11 @@ function prepare(recipe, inventory, startDate) {
  * @param {boolean} a.cookOnceEatTwice
  * @param {string} a.startDate  ISO date of day 1
  * @param {string|number} [a.seed]  change to get a different plan
- * @param {string[]} [a.exclude]  recipe ids to avoid
+ * @param {string[]} [a.exclude]  recipe ids to avoid (including ones the user disliked)
+ * @param {string[]} [a.liked]  recipe ids the user liked: favoured, but still costed and varied
  */
-export function generatePlan({ recipes, inventory = [], priceOf, budgetPence, mealsPerDay = 2, cookOnceEatTwice = true, startDate, seed = 0, exclude = [] }) {
+export function generatePlan({ recipes, inventory = [], priceOf, budgetPence, mealsPerDay = 2, cookOnceEatTwice = true, startDate, seed = 0, exclude = [], liked = [] }) {
+  const likedSet = new Set(liked);
   const slots = slotsFor(mealsPerDay);
   const mains = recipes.filter((r) => isMain(r) && !exclude.includes(r.id)).map((r) => prepare(r, inventory, startDate));
   const breakfasts = recipes.filter((r) => r.category === 'Breakfast' && !exclude.includes(r.id)).map((r) => prepare(r, inventory, startDate));
@@ -90,7 +92,7 @@ export function generatePlan({ recipes, inventory = [], priceOf, budgetPence, me
         const variety = recent.includes(c.recipe.category) ? 1 : 0;
         const complexity = Math.max(0, c.keys.length - 12);
         const overShare = Math.max(0, cost - fairShare);
-        const score = pantryScore * 120 + shared * 35 - cost - overShare * 2 - variety * 140 - complexity * 25 + jitter(seed, c.recipe.id) * 90;
+        const score = (likedSet.has(c.recipe.id) ? 110 : 0) + pantryScore * 120 + shared * 35 - cost - overShare * 2 - variety * 140 - complexity * 25 + jitter(seed, c.recipe.id) * 90;
         if (!best || score > best.score) best = { c, score, cost };
       }
       if (!best) break;

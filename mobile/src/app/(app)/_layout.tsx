@@ -4,6 +4,7 @@ import { Redirect, Slot, useFocusEffect, usePathname } from 'expo-router';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { BottomBar, SideRail } from '@/components/nav';
+import { NearDeals } from '@/components/nearDeals';
 import { colors } from '@/theme';
 
 export default function AppLayout() {
@@ -33,6 +34,7 @@ export default function AppLayout() {
         <Slot />
       </View>
       {wide ? null : <BottomBar unread={unread} />}
+      <NearDeals />
     </View>
   );
 }

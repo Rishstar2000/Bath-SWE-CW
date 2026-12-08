@@ -1,11 +1,13 @@
+import { useEffect, useState } from 'react';
 import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
-import { Button, Card, LinkText, Loading, Notice, Screen, Section, T } from '@/components/ui';
+import { Button, Card, Chip, LinkText, Loading, Notice, Screen, Section, T } from '@/components/ui';
 import { useCooking } from '@/components/meal';
 import { dayName, todayIso } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
-import { allergenLabel } from '@/lib/meta';
+import { NOT_MEDICAL, allergenLabel } from '@/lib/meta';
+import { api } from '@/lib/api';
 import { colors, radius, space } from '@/theme';
 
 type Recipe = {
@@ -26,6 +28,17 @@ export default function RecipeScreen() {
   const { data, error, loading } = useApi<{ recipe: Recipe }>(`/api/recipes/${id}`);
   const plan = useApi<{ plan: any }>('/api/plan');
   const cooking = useCooking((p) => plan.setData({ plan: p }));
+  const nutrition = useApi<{ nutrition: { perServing: { kcal: number; protein: number; carbs: number; fat: number; fibre: number }; servings: number; coverage: number } }>(`/api/recipes/${id}/nutrition`);
+  const feedback = useApi<{ liked: string[]; disliked: string[] }>('/api/feedback');
+  const [liked, setLiked] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (feedback.data) setLiked(feedback.data.liked.includes(id) ? true : feedback.data.disliked.includes(id) ? false : null);
+  }, [feedback.data, id]);
+  const rate = async (v: boolean) => {
+    const next = liked === v ? null : v;
+    setLiked(next);
+    await api(`/api/recipes/${id}/feedback`, { method: 'PUT', body: { liked: next } }).catch(() => setLiked(liked));
+  };
   const { width } = useWindowDimensions();
   const wide = width >= 900;
   if (loading) return <Screen back><Loading /></Screen>;
@@ -69,6 +82,15 @@ export default function RecipeScreen() {
               ) : null}
             </View>
           ) : null}
+          <View style={{ marginTop: space.lg }}>
+            <T v="small" color={colors.inkSoft} style={{ marginBottom: space.xs }}>
+              {liked === true ? 'Scran will pick this more often.' : liked === false ? "Scran won't plan this again. Tap again to undo." : 'Would you eat this again?'}
+            </T>
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              <Chip label="Liked it" selected={liked === true} onPress={() => rate(true)} />
+              <Chip label="Not for me" selected={liked === false} onPress={() => rate(false)} />
+            </View>
+          </View>
           {flagged.length ? (
             <Notice tone="error" style={{ marginTop: space.lg }}>
               {`Contains ${flagged.map((f) => f.name).join(', ')}, which ${flagged.length === 1 ? 'has' : 'have'} something on your allergy list. Scran keeps this out of your plan.`}
@@ -82,6 +104,29 @@ export default function RecipeScreen() {
               </T>
             ) : null}
           </View>
+          {nutrition.data ? (
+            <Section title="Per serving" style={{ marginTop: space.xl }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.lg }}>
+                {(
+                  [
+                    ['kcal', `${nutrition.data.nutrition.perServing.kcal}`],
+                    ['protein', `${nutrition.data.nutrition.perServing.protein} g`],
+                    ['carbs', `${nutrition.data.nutrition.perServing.carbs} g`],
+                    ['fat', `${nutrition.data.nutrition.perServing.fat} g`],
+                    ['fibre', `${nutrition.data.nutrition.perServing.fibre} g`],
+                  ] as const
+                ).map(([k, v]) => (
+                  <View key={k}>
+                    <T v="heading" tabular>{v}</T>
+                    <T v="tiny" color={colors.inkSoft}>{k}</T>
+                  </View>
+                ))}
+              </View>
+              <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.sm }}>
+                {`Estimate for 1 of ${nutrition.data.nutrition.servings} servings, from typical UK values${nutrition.data.nutrition.coverage < 1 ? `. ${Math.round((1 - nutrition.data.nutrition.coverage) * 100)}% of ingredients couldn't be counted` : ''}.`}
+              </T>
+            </Section>
+          ) : null}
           <Section title="Ingredients" style={{ marginTop: space.xl }}>
             <Card style={{ paddingVertical: space.xs }}>
               {r.ingredients.map((i, idx) => (
@@ -123,6 +168,9 @@ export default function RecipeScreen() {
             </T>
             <LinkText label="TheMealDB" onPress={() => Linking.openURL(`https://www.themealdb.com/meal/${mealDbId}`)} />
           </View>
+          <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.md }}>
+            {NOT_MEDICAL}
+          </T>
         </View>
       </View>
     </Screen>

@@ -1,7 +1,7 @@
 import { Pressable, Platform, View } from 'react-native';
 import { Chip, Field, Segmented, Stepper, T } from './ui';
 import { money } from '@/lib/format';
-import { ALLERGENS, CHAINS, DIETS } from '@/lib/meta';
+import { ALLERGENS, CHAINS, DIETS, NOT_MEDICAL } from '@/lib/meta';
 import { colors, radius, space } from '@/theme';
 
 export type ProfileDraft = {
@@ -178,6 +178,9 @@ export function HealthFields({ d, set, error }: { d: ProfileDraft; set: (p: Part
           {error}
         </T>
       ) : null}
+      <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.md }}>
+        {NOT_MEDICAL}
+      </T>
     </View>
   );
 }

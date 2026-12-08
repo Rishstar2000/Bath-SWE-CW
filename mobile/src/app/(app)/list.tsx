@@ -7,9 +7,10 @@ import { useApi } from '@/lib/useApi';
 import { money, shortDate } from '@/lib/format';
 import { allergenLabel } from '@/lib/meta';
 import { colors, radius, space } from '@/theme';
+import { ShopMix } from '@/components/shopMix';
 
-type Price = { chain: string; chainName: string; pence: number; regularPence: number; discountPct: number | null; source: string; sourceType: string; asOf: string; isEstimate: boolean; product?: string; pack?: string | null };
-type Item = { key: string; name: string; pack: string | null; category: string; recipes: string[]; measures: string[]; have: boolean; inventoryName: string | null; bought: boolean; price: Price | null; cheapest: { chain: string; chainName: string; pence: number } | null };
+type Price = { chain: string; chainName: string; pence: number; regularPence: number; discountPct: number | null; source: string; sourceType: string; asOf: string; isEstimate: boolean; product?: string; pack?: string | null; inStock?: boolean | null };
+type Item = { key: string; name: string; pack: string | null; category: string; recipes: string[]; measures: string[]; have: boolean; inventoryName: string | null; bought: boolean; price: Price | null; cheapest: { chain: string; chainName: string; pence: number } | null; flatmateBought?: string; sharedBy?: string };
 type List = {
   items: Item[];
   excluded: { name: string; recipe: string; allergens: string[] }[];
@@ -186,6 +187,8 @@ export default function ListScreen() {
           ) : null}
         </View>
 
+        {left > 0 ? <ShopMix /> : null}
+
         {list.excluded.length ? (
           <Notice tone="warn" style={{ marginTop: space.lg }}>
             {`Left off: ${list.excluded.map((e) => `${e.name} (${e.allergens.map(allergenLabel).join(', ').toLowerCase()})`).join(', ')}.`}
@@ -226,6 +229,16 @@ export default function ListScreen() {
                           <T v="small" color={colors.inkSoft} numberOfLines={1}>
                             {[i.price?.sourceType === 'live' ? i.price.pack ?? i.pack : i.pack, `for ${i.recipes.slice(0, 2).join(', ')}${i.recipes.length > 2 ? ` and ${i.recipes.length - 2} more` : ''}`].filter(Boolean).join(', ')}
                           </T>
+                          {i.flatmateBought && !i.bought ? (
+                            <T v="smallStrong" color={colors.beet}>
+                              {`${i.flatmateBought} already bought this this week`}
+                            </T>
+                          ) : null}
+                          {i.price?.inStock === false ? (
+                            <T v="small" color={colors.beet}>
+                              Out of stock on the website when checked
+                            </T>
+                          ) : null}
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
                           {i.price?.discountPct ? (
@@ -264,7 +277,7 @@ export default function ListScreen() {
                 <View style={{ gap: 6 }}>
                   {have.map((i) => (
                     <T key={i.key} v="small" color={colors.inkSoft}>
-                      {i.inventoryName ?? i.name}
+                      {`${i.inventoryName ?? i.name}${i.sharedBy ? ` (${i.sharedBy}'s, shared)` : ''}`}
                     </T>
                   ))}
                   {have.length === 0 ? (

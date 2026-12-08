@@ -10,6 +10,9 @@ export function rowToItem(r) {
     category: r.category,
     expiryDate: isoDate(r.expiry_date),
     addedAt: r.added_at,
+    pricePence: r.price_pence ?? null,
+    source: r.source ?? null,
+    shared: Boolean(r.shared),
   };
 }
 

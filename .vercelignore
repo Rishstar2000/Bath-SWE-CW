@@ -1,5 +1,5 @@
 **/node_modules
-public
+/public
 backend/.env
 backend/pgdata
 mobile/.expo

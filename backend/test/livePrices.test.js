@@ -25,7 +25,7 @@ describe('live price matching', () => {
     expect(best).toMatchObject({ product: 'Carrots 1kg', pence: 55 });
   });
 
-  it('skips products the shop says are out of stock', () => {
+  it('prefers an in-stock product over an out-of-stock one', () => {
     const best = pickBest(milk, [r('Semi Skimmed Milk 2.272L', 1.45, { isInStock: false }), r('Whole Milk 2.272L', 1.55)]);
     expect(best.product).toBe('Whole Milk 2.272L');
   });

@@ -2,11 +2,11 @@
 import { many } from '../db/index.js';
 import { today, weekStart } from '../lib/dates.js';
 import { getDiscounts } from '../services/food/prices.js';
-import { getExpiringItems, expiryMessage } from '../services/notifications/expiry.js';
+import { getExpiringItems, expiryMessage, suggestRecipes } from '../services/notifications/expiry.js';
 import { sendNotification } from '../services/notifications/push.js';
 import { findInInventory, ingredientKey } from '../services/food/shoppingList.js';
 import { listInventory } from './inventory.js';
-import { currentPlan } from './plan.js';
+import { currentPlan, safeRecipesFor } from './plan.js';
 import { loadRecipes } from './recipes.js';
 import { getProfile } from './profile.js';
 
@@ -14,12 +14,20 @@ export async function checkUser(userId, on = today()) {
   const results = [];
   const inventory = await listInventory(userId);
   const expiring = getExpiringItems(inventory, on, 2);
-  const msg = expiryMessage(expiring);
-  if (msg) results.push(await sendNotification(userId, { kind: 'expiry', ...msg, dedupeKey: `expiry:${on}`, url: '/pantry' }));
-
-  // Discount alert: deals this week on ingredients in the user's plan, at their usual chain.
   const profile = await getProfile(userId);
   const plan = await currentPlan(userId);
+  let ideas = [];
+  if (expiring.length) {
+    // FR-3.3: name recipes that use the food, from this week's plan first, always allergen-safe.
+    const { safe } = await safeRecipesFor(profile).catch(() => ({ safe: [] }));
+    const planned = plan && !plan.stale ? safe.filter((r) => plan.recipeIds.includes(r.id)) : [];
+    const matches = (item, ingName) => Boolean(findInInventory(ingredientKey(ingName), ingName, [item]));
+    ideas = suggestRecipes(expiring, { planned, safe, matches });
+  }
+  const msg = expiryMessage(expiring, ideas.map((r) => r.name));
+  if (msg) results.push(await sendNotification(userId, { kind: 'expiry', ...msg, dedupeKey: `expiry:${on}`, url: ideas[0] ? `/recipe/${ideas[0].id}` : '/pantry' }));
+
+  // Discount alert: deals this week on ingredients in the user's plan, at their usual chain.
   if (profile?.preferredChain && plan && !plan.stale) {
     const all = await loadRecipes().catch(() => []);
     const keys = new Set(plan.recipeIds.flatMap((id) => all.find((r) => r.id === id)?.ingredients.map((i) => ingredientKey(i.name)) ?? []));

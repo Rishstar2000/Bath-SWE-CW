@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, TextInput, View, Platform, useWindowDimensions } from 'react-native';
+import { Pressable, TextInput, View, Platform } from 'react-native';
 import { Image } from 'expo-image';
-import { Button, Card, Chip, Empty, Field, Loading, Notice, Screen, Section, Sticker, T } from '@/components/ui';
+import { Button, Card, Chip, Empty, Field, Loading, Notice, Screen, Section, Segmented, Sticker, T } from '@/components/ui';
+import { BarcodeScan, ReceiptScan } from '@/components/scan';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
-import { addDaysIso, expiryText, shortDate, todayIso } from '@/lib/format';
+import { addDaysIso, expiryText, money, shortDate, todayIso } from '@/lib/format';
 import { allergenLabel } from '@/lib/meta';
 import { colors, radius, space } from '@/theme';
 
-type Item = { id: string; name: string; quantity: number; unit: string; category: string; expiryDate: string | null; status: string; daysLeft: number | null };
+type Item = { id: string; name: string; quantity: number; unit: string; category: string; expiryDate: string | null; status: string; daysLeft: number | null; pricePence?: number | null; source?: string; shared?: boolean };
 type Product = { code: string; name: string; brand: string | null; quantity: string | null; image: string | null; allergens: string[]; allergensKnown?: boolean; nutriscore: string | null; kcalPer100g: number | null };
 
 const QUICK = [
@@ -26,6 +27,7 @@ function AddForm({ onAdded, onClose }: { onAdded: (i: Item) => void; onClose: ()
   const [unit, setUnit] = useState('');
   const [expiry, setExpiry] = useState<string>(addDaysIso(todayIso(), 7));
   const [noDate, setNoDate] = useState(false);
+  const [price, setPrice] = useState('');
   const [results, setResults] = useState<Product[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -59,7 +61,7 @@ function AddForm({ onAdded, onClose }: { onAdded: (i: Item) => void; onClose: ()
     try {
       const { item } = await api<{ item: Item }>('/api/inventory', {
         method: 'POST',
-        body: { name: name.trim(), quantity: Number(quantity) || 1, unit: unit.trim() || 'item', expiryDate: noDate ? null : expiry },
+        body: { name: name.trim(), quantity: Number(quantity) || 1, unit: unit.trim() || 'item', expiryDate: noDate ? null : expiry, pricePence: price.trim() ? Math.round(Number(price) * 100) : null, source: 'manual' },
       });
       onAdded(item);
     } catch (e: any) {
@@ -125,6 +127,9 @@ function AddForm({ onAdded, onClose }: { onAdded: (i: Item) => void; onClose: ()
         <View style={{ flex: 1 }}>
           <Field label="Unit" value={unit} onChangeText={setUnit} placeholder="g, pack, tins" />
         </View>
+        <View style={{ width: 120 }}>
+          <Field label="Price paid" prefix="£" value={price} onChangeText={(v) => setPrice(v.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" inputMode="decimal" placeholder="Optional" error={errors.pricePence} />
+        </View>
       </View>
       <T v="smallStrong" style={{ marginBottom: space.sm }}>
         Use by
@@ -147,7 +152,7 @@ function AddForm({ onAdded, onClose }: { onAdded: (i: Item) => void; onClose: ()
   );
 }
 
-function Row({ item, onChange, onRemove, first }: { item: Item; onChange: (i: Item) => void; onRemove: () => void; first: boolean }) {
+function Row({ item, onChange, onRemove, first, household }: { item: Item; onChange: (i: Item) => void; onRemove: () => void; first: boolean; household: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const patch = async (body: any, tag: string) => {
@@ -191,7 +196,7 @@ function Row({ item, onChange, onRemove, first }: { item: Item; onChange: (i: It
             {item.name}
           </T>
           <T v="small" color={colors.inkSoft} tabular>
-            {item.quantity} {item.unit}
+            {[`${item.quantity} ${item.unit}`, item.pricePence != null ? `${money(item.pricePence)} paid` : null, item.shared ? 'shared with your household' : null].filter(Boolean).join(', ')}
           </T>
         </View>
         {status}
@@ -202,6 +207,9 @@ function Row({ item, onChange, onRemove, first }: { item: Item; onChange: (i: It
           {item.quantity > 1 ? <Button label="Used one" kind="secondary" small onPress={() => patch({ quantity: item.quantity - 1 }, 'one')} loading={busy === 'one'} /> : null}
           <Button label="+2 days" kind="secondary" small onPress={() => patch({ expiryDate: addDaysIso(item.expiryDate ?? todayIso(), 2) }, 'later')} loading={busy === 'later'} />
           <Button label="Froze it" kind="secondary" small onPress={() => patch({ expiryDate: addDaysIso(todayIso(), 90), category: 'frozen' }, 'freeze')} loading={busy === 'freeze'} />
+          {household ? (
+            <Button label={item.shared ? 'Stop sharing' : 'Share with household'} kind="quiet" small onPress={() => patch({ shared: !item.shared }, 'share')} loading={busy === 'share'} />
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -210,12 +218,15 @@ function Row({ item, onChange, onRemove, first }: { item: Item; onChange: (i: It
 
 export default function Pantry() {
   const { data, setData, error, loading, refreshing, refresh } = useApi<{ items: Item[] }>('/api/inventory');
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<false | 'type' | 'barcode' | 'receipt'>(false);
+  const [sort, setSort] = useState<'expiry' | 'name'>('expiry');
+  const household = useApi<{ household: { id: string } | null }>('/api/household');
+  const inHousehold = Boolean(household.data?.household);
   const [flash, setFlash] = useState<string | null>(null);
-  const { width } = useWindowDimensions();
 
   const items = data?.items ?? [];
   const groups = useMemo(() => {
+    if (sort === 'name') return [['A to Z', [...items].sort((a, b) => a.name.localeCompare(b.name))]] as [string, Item[]][];
     const g: [string, Item[]][] = [
       ['Use soon', items.filter((i) => i.daysLeft != null && i.daysLeft <= 2)],
       ['This week', items.filter((i) => i.daysLeft != null && i.daysLeft > 2 && i.daysLeft <= 7)],
@@ -223,7 +234,7 @@ export default function Pantry() {
       ['No date', items.filter((i) => i.daysLeft == null)],
     ];
     return g.filter(([, list]) => list.length);
-  }, [items]);
+  }, [items, sort]);
 
   const replace = (next: Item) => setData((d) => (d ? { ...d, items: d.items.map((i) => (i.id === next.id ? next : i)).sort(sortItems) } : d));
   const removeItem = (id: string) => setData((d) => (d ? { ...d, items: d.items.filter((i) => i.id !== id) } : d));
@@ -235,14 +246,27 @@ export default function Pantry() {
     <Screen
       title="Pantry"
       intro={items.length ? `${items.length} things in. ${soon ? `${soon} to use in the next two days.` : 'Nothing about to go off.'} Tap one to update it.` : undefined}
-      right={!adding && width >= 500 ? <Button label="Add food" small onPress={() => { setAdding(true); setFlash(null); }} /> : null}
+      right={null}
       refreshing={refreshing}
       onRefresh={refresh}
       offline={data?.offline}>
       {error && !data ? <Notice tone="error">{error}</Notice> : null}
       {flash ? <Notice style={{ marginBottom: space.lg }}>{flash}</Notice> : null}
-      {!adding && width < 500 ? <Button label="Add food" onPress={() => { setAdding(true); setFlash(null); }} style={{ marginBottom: space.xl, alignSelf: 'flex-start' }} /> : null}
-      {adding ? (
+      {!adding ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.xl }}>
+          <Button label="Add food" onPress={() => { setAdding('type'); setFlash(null); }} />
+          <Button label="Scan barcode" kind="secondary" onPress={() => { setAdding('barcode'); setFlash(null); }} />
+          <Button label="Scan receipt" kind="secondary" onPress={() => { setAdding('receipt'); setFlash(null); }} />
+        </View>
+      ) : null}
+      {adding === 'barcode' || adding === 'receipt' ? (
+        createScan(adding, () => setAdding(false), (_added, message) => {
+          setAdding(false);
+          setFlash(message);
+          refresh();
+        })
+      ) : null}
+      {adding === 'type' ? (
         <AddForm
           onClose={() => setAdding(false)}
           onAdded={(i) => {
@@ -255,18 +279,29 @@ export default function Pantry() {
       {items.length === 0 && !adding ? (
         <Empty title="Nothing here yet" body="Add what's in your fridge and cupboards. Scran plans meals around food that's about to go off, and leaves it off your shopping list." />
       ) : (
-        groups.map(([title, list], gi) => (
+        <>
+        {items.length > 1 ? (
+          <View style={{ marginBottom: space.lg, alignSelf: 'flex-start' }}>
+            <Segmented label="Sort pantry" value={sort} onChange={setSort} options={[{ key: 'expiry', label: 'By use-by date' }, { key: 'name', label: 'A to Z' }]} />
+          </View>
+        ) : null}
+        {groups.map(([title, list], gi) => (
           <Section key={title} title={title} style={gi === 0 ? { marginTop: 0 } : { marginTop: space.xl }}>
             <Card style={{ paddingVertical: 0, paddingHorizontal: 0 }}>
               {list.map((i, idx) => (
-                <Row key={i.id} item={i} first={idx === 0} onChange={replace} onRemove={() => removeItem(i.id)} />
+                <Row key={i.id} item={i} first={idx === 0} onChange={replace} onRemove={() => removeItem(i.id)} household={inHousehold} />
               ))}
             </Card>
           </Section>
-        ))
+        ))}
+        </>
       )}
     </Screen>
   );
+}
+
+function createScan(kind: 'barcode' | 'receipt', onClose: () => void, onAdded: (items: { id: string; name: string }[], message: string) => void) {
+  return kind === 'barcode' ? <BarcodeScan onClose={onClose} onAdded={onAdded} /> : <ReceiptScan onClose={onClose} onAdded={onAdded} />;
 }
 
 function sortItems(a: Item, b: Item) {

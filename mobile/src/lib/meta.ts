@@ -37,3 +37,7 @@ export const CHAINS = [
   { key: 'mands', name: 'M&S' },
 ];
 export const chainName = (k?: string | null) => CHAINS.find((c) => c.key === k)?.name ?? 'Any shop';
+
+// NFR-4: shown wherever Scran makes a food or health recommendation.
+export const NOT_MEDICAL =
+  "Scran's suggestions are guidance, not medical or dietary advice. If you have a medical condition or a serious allergy, check with your GP or a dietitian, and always read the label on the pack.";

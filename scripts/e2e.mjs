@@ -241,6 +241,55 @@ await test('Team contract endpoints', 'Their mobile code can talk to this API', 
   expect(dash.budget.amountPence && Array.isArray(dash.expiringItems), 'dashboard contract fields');
 });
 
+await test('Nutrition targets and week view', 'FR-1.1/1.2: targets saved, plan estimated per day', async () => {
+  const t = await call('PUT', '/me/nutrition-targets', { kcal: 2200, protein: 70, fibre: null });
+  expect(t.targets?.kcal === 2200 && t.targets.custom, 'targets not saved');
+  const n = await call('GET', '/nutrition');
+  expect(n.planned?.length === 7, 'no per-day estimate');
+  expect(n.history?.length === 6, 'no week-by-week history');
+  return `${n.plannedAvg?.kcal} kcal/day planned, ${n.thisWeek?.meals ?? 0} meal(s) logged`;
+});
+
+await test('Like and dislike a recipe', 'Disliked recipes are kept out of new plans', async () => {
+  const plan = await call('GET', '/plan');
+  const id = plan.plan.recipeIds[0];
+  await call('PUT', `/recipes/${id}/feedback`, { liked: false });
+  const again = await call('POST', '/plan', { seed: 99 });
+  expect(!again.plan.recipeIds.includes(id), 'disliked recipe planned again');
+  await call('PUT', `/recipes/${id}/feedback`, { liked: null });
+});
+
+await test('Receipt and barcode scanning', 'FR-3.2: receipt text parsed; barcode found on Open Food Facts', async () => {
+  const r = await call('POST', '/inventory/receipt', { text: 'SS MILK 4PT 1.45\nCHKN THIGHS 1KG 3.29\nCARROTS 0.45\nTOTAL 5.19' });
+  expect(r.items?.length === 3 && r.totalPence === 519, `receipt read ${r.items?.length} items`);
+  const b = await call('GET', '/products/barcode/5449000000996');
+  expect(b.product?.name, b.error?.message ?? 'barcode not found');
+  return `${r.items.map((i) => i.name).join(', ')}; barcode: ${b.product.name}`;
+});
+
+await test('Shop trips with travel cost', 'FR-4.2/AT-02C: one shop vs two, travel counted, user ranking', async () => {
+  await call('PUT', '/me/route-prefs', { rank: ['price', 'distance', 'shops'], travel: 'bus', farePence: 200 });
+  const r = await call('GET', '/shopping-list/options?lat=51.3782&lng=-2.3264');
+  expect(Array.isArray(r.options) && r.options.length, r.error?.message ?? 'no options');
+  expect(r.options.every((o) => o.totalPence === o.goodsPence + o.travelPence), 'travel not added');
+  expect(r.options.filter((o) => o.cheaperThanOneShop).every((o) => o.savingVsBestSinglePence > 0), 'split called cheaper without a saving');
+  return `best: ${r.options[0].shops.map((x) => x.chainName).join(' + ')} ${(r.options[0].totalPence / 100).toFixed(2)}`;
+});
+
+await test('Deals near you', 'FR-4.4: shops within 400 m with deals on the list', async () => {
+  const r = await call('GET', '/deals/nearby?lat=51.3782&lng=-2.3264');
+  expect(Array.isArray(r.shops), 'bad answer');
+  expect(r.shops.every((x) => x.distanceMetres <= 400), 'shop too far away');
+  return `${r.shops.length} shop(s) close by`;
+});
+
+await test('Household', 'Create a household with a join code, then leave', async () => {
+  const h = await call('POST', '/household', { name: 'E2E flat' });
+  expect(/^[A-Z2-9]{6}$/.test(h.household?.code ?? ''), 'no join code');
+  const left = await call('DELETE', '/household', undefined, { raw: true });
+  expect(left.status === 204, 'could not leave');
+});
+
 await test('Data export', 'Right of access: everything in one download (D3)', async () => {
   const r = await call('GET', '/profile/export');
   expect(r.profile && r.inventory && r.spending && r.mealPlans, 'missing sections');

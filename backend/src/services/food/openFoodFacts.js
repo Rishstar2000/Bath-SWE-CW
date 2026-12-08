@@ -64,12 +64,23 @@ export async function searchProducts(query, { fetchImpl = fetch, cache, limit = 
   return products;
 }
 
-export async function getProduct(code, { fetchImpl = fetch } = {}) {
-  const res = await fetchImpl(`${PRODUCT}/${encodeURIComponent(code)}.json?fields=${FIELDS}`, {
-    headers: { 'User-Agent': UA },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok) return null;
+// null means Open Food Facts doesn't have the product; a thrown error means it didn't answer.
+export async function getProduct(code, { fetchImpl = fetch, retries = 1 } = {}) {
+  let res;
+  try {
+    res = await fetchImpl(`${PRODUCT}/${encodeURIComponent(code)}.json?fields=${FIELDS}`, {
+      headers: { 'User-Agent': UA },
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (e) {
+    if (retries > 0) return getProduct(code, { fetchImpl, retries: retries - 1 });
+    throw Object.assign(new Error(`Open Food Facts did not answer (${e.name})`), { status: 503 });
+  }
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    if (retries > 0 && res.status >= 500) return getProduct(code, { fetchImpl, retries: retries - 1 });
+    throw Object.assign(new Error(`Open Food Facts answered ${res.status}`), { status: 503 });
+  }
   const json = await res.json();
   return json.status === 1 && json.product?.product_name ? toProduct({ ...json.product, code }) : null;
 }

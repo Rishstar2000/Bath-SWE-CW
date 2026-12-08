@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Meal, MealRow, useCooking } from '@/components/meal';
@@ -32,6 +32,12 @@ function reasonText(r: { type: string; detail: string | null; recipes: number })
 export default function PlanScreen() {
   const { user } = useAuth();
   const { data, setData, error, loading, refreshing, refresh } = useApi<{ plan: Plan | null }>('/api/plan');
+  const nutrition = useApi<{ plannedAvg: { kcal: number; protein: number; fibre: number } | null; targets: { kcal: number; protein: number; fibre: number } }>('/api/nutrition');
+  const reloadNutrition = nutrition.reload;
+  useEffect(() => {
+    if (data?.plan) reloadNutrition();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.plan]);
   const [busy, setBusy] = useState(false);
   const [swapping, setSwapping] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -107,7 +113,7 @@ export default function PlanScreen() {
         ) : null}
       </View>
       <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.md }}>
-        Always check the label on the pack. Recipes and products change.
+        Always check the label on the pack. Recipes and products change. This is guidance, not medical advice.
       </T>
     </Card>
   );
@@ -133,6 +139,16 @@ export default function PlanScreen() {
           Yellow means it goes off within three days, so it's early in the week.
         </T>
       ) : null}
+    </Card>
+  ) : null;
+
+  const avg = nutrition.data?.plannedAvg;
+  const nutritionCard = avg ? (
+    <Card style={{ width: '100%' }} onPress={() => router.push('/nutrition')} accessibilityLabel="Open nutrition">
+      <T v="bodyStrong">Each day, from these meals</T>
+      <T v="small" color={colors.inkSoft} tabular style={{ marginTop: 2 }}>
+        {`About ${avg.kcal} kcal, ${avg.protein} g protein and ${avg.fibre} g fibre a day, against targets of ${nutrition.data!.targets.kcal} kcal, ${nutrition.data!.targets.protein} g and ${nutrition.data!.targets.fibre} g. Lunch and dinner only, estimated.`}
+      </T>
     </Card>
   ) : null;
 
@@ -185,6 +201,7 @@ export default function PlanScreen() {
           <View style={{ width: 300, gap: space.md }}>
             {restricted ? safetyCard : null}
             {pantryCard}
+            {nutritionCard}
             <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
               <Button label="Shopping list" onPress={() => router.push('/list')} />
             </View>
@@ -224,6 +241,7 @@ export default function PlanScreen() {
             );
           })}
           {!wide ? pantryCard : null}
+          {!wide && nutritionCard ? <View style={{ marginTop: space.md }}>{nutritionCard}</View> : null}
           <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.md }}>
             Planned in {(plan.generationMs / 1000).toFixed(1)} s from recipes on TheMealDB.
           </T>

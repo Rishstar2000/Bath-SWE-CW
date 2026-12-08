@@ -69,6 +69,7 @@ export default function Today() {
         wide ? null : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: 10 }}>
             <LinkText label={data.unreadNotifications ? `Alerts (${data.unreadNotifications})` : 'Alerts'} onPress={() => router.push('/alerts')} />
+            <LinkText label="Nutrition" onPress={() => router.push('/nutrition')} />
             <LinkText label="You" onPress={() => router.push('/profile')} />
           </View>
         )

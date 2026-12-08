@@ -11,6 +11,9 @@ import { addSpending, budgetSummary } from './budget.js';
 import { listInventory } from './inventory.js';
 import { getProfile } from './profile.js';
 import { enrichUnknown, loadRecipes, makeLookup } from './recipes.js';
+import { logMeals, unlogRecipe } from './nutrition.js';
+import { feedbackFor } from './feedback.js';
+import { flatmatePurchases, sharedPantry } from './household.js';
 
 const LIST_PREFIX = 'Shopping list';
 
@@ -78,8 +81,11 @@ export async function createPlan(userId, { seed = Date.now() % 100000, keep = []
   const profile = await getProfile(userId);
   const [{ safe, excluded, total }, inventory, { budgetForList }] = await Promise.all([safeRecipesFor(profile), listInventory(userId), listBudget(userId)]);
   const priceMap = await catalogueCheapest(profile.preferredChain);
+  const feedback = await feedbackFor(userId);
   const plan = generatePlan({
     recipes: safe,
+    liked: feedback.liked,
+    exclude: feedback.disliked,
     inventory,
     priceOf: (k) => priceMap.get(k) ?? 150,
     budgetPence: Math.max(0, budgetForList),
@@ -133,7 +139,8 @@ export async function swapRecipe(userId, recipeId) {
   const [{ safe }, inventory, { budgetForList }] = await Promise.all([safeRecipesFor(profile), listInventory(userId), listBudget(userId)]);
   const priceMap = await catalogueCheapest(profile.preferredChain);
   const others = plan.recipeIds.filter((id) => id !== recipeId);
-  const pool = safe.filter((r) => !others.includes(r.id) && r.id !== recipeId);
+  const { disliked } = await feedbackFor(userId);
+  const pool = safe.filter((r) => !others.includes(r.id) && r.id !== recipeId && !disliked.includes(r.id));
   const target = safe.find((r) => r.id === recipeId) || (await loadRecipes()).find((r) => r.id === recipeId);
   const sameCourse = pool.filter((r) => (target?.category === 'Breakfast' ? r.category === 'Breakfast' : isMain(r)));
   const single = generatePlan({
@@ -171,9 +178,11 @@ export async function shoppingList(userId, { chain } = {}) {
   const names = recipes.flatMap((r) => r.ingredients.map((i) => i.name));
   const [inventory, priceTable, { budgetForList, summary }, { lookup }] = await Promise.all([listInventory(userId), priceTableFor(names), listBudget(userId), makeLookup()]);
   const bought = new Set((await many('SELECT item_key FROM shopping_purchases WHERE user_id = $1 AND week_start = $2', [userId, weekStart()])).map((r) => r.item_key));
+  // Household: flatmates' shared items count as in the pantry, and their purchases are flagged.
+  const [shared, flatmates] = await Promise.all([sharedPantry(userId), flatmatePurchases(userId)]);
   const list = buildShoppingList({
     recipes,
-    inventory,
+    inventory: [...inventory, ...shared.map((i) => ({ ...i, name: i.name, sharedBy: i.owner }))],
     budgetPence: budgetForList,
     priceTable,
     chain: chain || profile.preferredChain || undefined,
@@ -181,6 +190,14 @@ export async function shoppingList(userId, { chain } = {}) {
     bought,
     lookup,
   });
+  for (const i of list.items) {
+    const f = flatmates.get(i.key);
+    if (f && !i.have && !i.bought) i.flatmateBought = f.name;
+    if (i.have) {
+      const s = shared.find((x) => x.name === i.inventoryName);
+      if (s) i.sharedBy = s.owner;
+    }
+  }
   return { ...list, weekStart: weekStart(), weeklyLimitPence: summary.weeklyLimitPence, spentThisWeekPence: summary.spentPence };
 }
 
@@ -196,12 +213,14 @@ export async function markBought(userId, { itemKeys, chain }) {
     await query('INSERT INTO shopping_purchases (user_id, week_start, item_key) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [userId, week, i.key]);
     const cat = getCatalogueItem(i.key)?.category ?? 'cupboard';
     const life = SHELF_LIFE_DAYS[cat] ?? 7;
-    await query('INSERT INTO inventory_items (user_id, name, quantity, unit, category, expiry_date) VALUES ($1,$2,1,$3,$4,$5)', [
+    await query('INSERT INTO inventory_items (user_id, name, quantity, unit, category, expiry_date, price_pence, source) VALUES ($1,$2,1,$3,$4,$5,$6,$7)', [
       userId,
       i.name,
-      i.pack || 'pack',
+      i.price?.pack || i.pack || 'pack',
       cat,
       addDays(today(), life),
+      i.price?.pence ?? null,
+      'list',
     ]);
   }
   if (total > 0) {
@@ -242,6 +261,9 @@ export async function markCooked(userId, recipeId) {
   }));
   const updated = { ...plan, days };
   await query('UPDATE meal_plans SET data = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart(), JSON.stringify(updated)]);
+  // The cooked meal and its leftover servings count as eaten (FR-1.2).
+  const eaten = plan.days.flatMap((d) => d.meals.filter((m) => m.recipeId === recipeId).map((m) => ({ date: m.leftovers ? d.date : today() > d.date ? d.date : today(), slot: m.slot, recipeId })));
+  await logMeals(userId, eaten);
   return { plan: updated, usedUp: removed.map((r) => r.name), kept };
 }
 
@@ -266,5 +288,6 @@ export async function unmarkCooked(userId, recipeId) {
   }));
   const updated = { ...plan, days };
   await query('UPDATE meal_plans SET data = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart(), JSON.stringify(updated)]);
+  await unlogRecipe(userId, recipeId, plan.startDate);
   return { plan: updated, restored: restore.map((r) => r.name) };
 }

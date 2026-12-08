@@ -41,3 +41,41 @@ export const type = {
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 36, huge: 56 };
 export const radius = { sm: 6, md: 10, lg: 16, pill: 999 };
+
+// ---------- Accessibility settings (NFR-5) ----------
+// Larger text and higher contrast, chosen on the You screen and kept on this device. They are
+// applied here, before any screen renders, so every component picks them up without changes.
+export type A11y = { textSize: 'normal' | 'large' | 'larger'; highContrast: boolean };
+export const A11Y_KEY = 'scran:a11y';
+export const TEXT_SCALE = { normal: 1, large: 1.15, larger: 1.3 } as const;
+
+export function readA11y(): A11y {
+  try {
+    const raw = (globalThis as any).localStorage?.getItem(A11Y_KEY);
+    const v = raw ? JSON.parse(raw) : {};
+    return { textSize: v.textSize in TEXT_SCALE ? v.textSize : 'normal', highContrast: Boolean(v.highContrast) };
+  } catch {
+    return { textSize: 'normal', highContrast: false };
+  }
+}
+
+export function saveA11y(a: A11y) {
+  try {
+    (globalThis as any).localStorage?.setItem(A11Y_KEY, JSON.stringify(a));
+  } catch {}
+}
+
+(function applyA11y() {
+  const a = readA11y();
+  const k = TEXT_SCALE[a.textSize];
+  if (k !== 1) {
+    for (const v of Object.values(type) as any[]) {
+      v.fontSize = Math.round(v.fontSize * k);
+      v.lineHeight = Math.round(v.lineHeight * k);
+    }
+  }
+  if (a.highContrast) {
+    // Secondary text becomes near-black, hairlines become visible borders, the page turns white.
+    Object.assign(colors, { ground: '#FFFFFF', sunk: '#E2E4DF', line: '#6B716D', inkSoft: '#1C201E', inkFaint: '#3A3F3C', beet: '#6E1239', beetWash: '#F3DCE6' });
+  }
+})();

@@ -10,14 +10,17 @@ Meal planning for students on a budget. Scran plans a week of meals around what'
 |---|---|---|
 | Sign up, onboarding | Budget, meals a day, cook once eat twice, shop. Diet and allergies with explicit consent | D1, D3 |
 | Today | Money left this week, today's meals, food to use up | |
-| Plan | A 7-day plan in under 3 s. Shows how many recipes were ruled out and why. Swap any meal | D1, D4 |
-| Recipe | Ingredients, allergens found, method | D1 |
-| List | Everything to buy, priced at each chain, with source, date and an estimate label. Tick items to add them to the pantry and the budget | D2, D6 |
-| Pantry | Add food (with Open Food Facts lookup), use-by dates, "used it", "+2 days", "froze it" | D7 |
+| Plan | A 7-day plan in under 3 s. Shows how many recipes were ruled out and why. Swap any meal. Daily nutrition from the planned meals | D1, D4, FR-1.1 |
+| Recipe | Ingredients, allergens found, method, estimated nutrition per serving, "Liked it" / "Not for me" (disliked recipes are never planned again, liked ones come up more) | D1 |
+| Nutrition | Daily targets for calories, protein and fibre (UK reference intakes by default), the week's plan against them, what you actually cooked, and a week-by-week table | FR-1.1, FR-1.2 |
+| List | Everything to buy, priced at each chain, with source, date and an estimate label. Tick items to add them to the pantry and the budget. "Compare shop trips": one shop against a split between two nearby, with walking or bus fares counted and ranked by what you care about most, plus a multi-stop route. Flags things a flatmate already bought and items out of stock online | D2, D6, FR-4.2, FR-5.1 |
+| Pantry | Add food (with Open Food Facts lookup and the price paid), scan a barcode (camera or typed), scan a receipt (photo read on the phone, or pasted text) into a checklist that also logs the spend. Sort by use-by date or A to Z. Share items with your household | D7, FR-3.1, FR-3.2 |
 | Shops | Nearby supermarkets from OpenStreetMap, what your list costs at each, walking or cycling route | |
 | Budget | Weekly limit, spending, 8-week history | |
-| Alerts | Web push two days before food goes off, plus deals on your list at your usual shop | D7 |
-| You | Edit everything, download your data, delete your account | D3 |
+| Alerts | Web push two days before food goes off, with recipes that use it up, plus deals on your list at your usual shop. Optional "deals near you" when you're within 400 m of a shop with an offer on your list (location is never stored) | D7, FR-3.3, FR-4.4 |
+| You | Edit everything, households (join with a code), deals near you, text size and high contrast, download your data, delete your account | D3, NFR-5 |
+
+Every screen that recommends food carries a short "guidance, not medical advice" note (NFR-4).
 
 Every screen keeps a copy on the device, so it still opens offline (D5).
 
@@ -31,8 +34,19 @@ cp backend/.env.example backend/.env    # then fill in JWT_SECRET and HEALTH_DAT
 npm run vapid --prefix backend           # prints push keys for .env
 npm run dev:api                          # API on http://localhost:4000
 npm run dev:web                          # app on http://localhost:8081
-npm test                                 # backend tests (vitest + supertest)
+npm test                                 # backend tests (vitest + supertest), offline
+npm run coverage --prefix backend        # the same with coverage; fails under 90% of lines (NFR-6)
 ```
+
+Browser tests (Playwright) for the plan-in-10-seconds (D4) and offline (D5) drivers live in `ui-tests/`:
+
+```bash
+cd ui-tests && npm install && npx playwright install chromium
+npx playwright test                                   # against the live site
+BASE_URL=http://localhost:4000 npx playwright test    # against a local build (see CI)
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the API tests with coverage, a type check and web build of the app, then the browser tests against that build, on every push.
 
 With no `DATABASE_URL`, the API uses PGlite, which is real Postgres compiled to WebAssembly, stored in `PGLITE_DIR`. The demo user is seeded into an empty database. For the phone app, run `npx expo start` in `mobile/` with `EXPO_PUBLIC_API_URL` set to your machine's LAN address.
 
@@ -94,6 +108,12 @@ GET /food/products?q=  GET /food/prices?item=  GET /food/discounts?chains=
 GET /stores/nearby?lat=&lng=&radius=   GET /stores/route?fromLat=&fromLng=&toLat=&toLng=&mode=foot|bike
 GET /notifications  POST /notifications/read|subscribe|unsubscribe|check|test  GET /notifications/vapid
 GET /dashboard      GET /cron/daily (Bearer CRON_SECRET)   GET /health
+GET /nutrition      PUT /me/nutrition-targets   GET /recipes/:id/nutrition
+GET /feedback       PUT /recipes/:id/feedback {liked: true|false|null}
+GET /products/barcode/:code   POST /inventory/receipt {text}   POST /inventory/batch
+GET|PUT /me/route-prefs   GET /shopping-list/options?lat=&lng=   GET /stores/route/multi?fromLat=&fromLng=&stops=lat,lng;lat,lng
+GET /deals/nearby?lat=&lng=
+GET|POST|DELETE /household   POST /household/join {code}
 ```
 
 ## Deploying
@@ -102,10 +122,15 @@ GET /dashboard      GET /cron/daily (Bearer CRON_SECRET)   GET /health
 
 The live site uses **Neon Postgres** (free plan, London, `lhr1`), connected through the Vercel integration, which sets `DATABASE_URL`. Recipes, price lookups and accounts persist, so a cold start only connects to the database. Without `DATABASE_URL` the API falls back to in-memory PGlite, which suits a quick preview but loses data when an instance restarts.
 
-Run `npm run e2e -- https://scran-two.vercel.app` to walk a throwaway account through the whole week on the live site (27 steps, about 15 s).
+Run `npm run e2e -- https://scran-two.vercel.app` to walk a throwaway account through the whole week on the live site (33 steps, about 20 s).
 
 ## Where it differs from the plan
 
 - Plain `pg` and PGlite instead of Prisma. One SQL schema, no generator step, and tests run against real Postgres semantics with no server.
 - `bcryptjs` instead of `bcrypt`, so there are no native builds on serverless.
+- Coverage is measured with Vitest's V8 provider rather than Coverage.py (the backend is JavaScript). The 90% target in NFR-6 is enforced on lines.
+- Nutrition is an estimate from a per-100 g table of typical UK values for the 134 catalogue ingredients. TheMealDB doesn't give servings, so they come from the recipe's weight (about 350 g a portion, 2 to 10 servings).
+- Shop trips use straight-line distance plus a third for streets, 4.8 km/h walking, 15 minutes in each shop and a £2 bus fare per journey. A two-shop split is only called cheaper if it still is after travel (AT-02C).
+- Receipt photos are read on the phone with Tesseract.js, loaded from jsDelivr the first time it is used. Only the text reaches the server.
+- FR-2.3 (adjusting food for prescriptions and diagnoses) is left out on purpose: it would need clinical data and advice Scran cannot give safely. Diet and the 14 allergens cover FR-2.1, and every recommendation says it is not medical advice (NFR-4).
 - Web first. The Expo app runs on iOS and Android too, but the map is a placeholder on native and push is web push only.

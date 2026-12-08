@@ -25,12 +25,14 @@ import { getRecipe, loadRecipes, makeLookup } from '../domain/recipes.js';
 import { recipeAllergens } from '../services/food/allergens.js';
 import { checkUser, runDailyCheck } from '../domain/daily.js';
 import { contract, contractBudget, contractDashboardFields, contractRenames } from './contract.js';
+import { exportExtras, features } from './features.js';
 
 export const api = Router();
 
 // The team contract's renamed paths, then its reshaped endpoints (see routes/contract.js).
 api.use(contractRenames);
 api.use(contract);
+api.use(features);
 
 const h = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -133,7 +135,7 @@ api.get('/profile/export', requireAuth, h(async (req, res) => {
     many('SELECT kind, title, body, created_at FROM notifications WHERE user_id = $1', [id]),
   ]);
   res.set('Content-Disposition', 'attachment; filename="scran-data.json"');
-  res.json({ exportedAt: new Date().toISOString(), profile, inventory, spending, mealPlans: plans, notifications });
+  res.json({ exportedAt: new Date().toISOString(), profile, inventory, spending, mealPlans: plans, notifications, ...(await exportExtras(id)) });
 }));
 
 api.delete('/profile', requireAuth, h(async (req, res) => {
@@ -148,6 +150,9 @@ const itemSchema = z.object({
   unit: z.string().trim().max(20).default('item'),
   category: z.string().trim().max(30).default('other'),
   expiryDate: z.string().refine(isIsoDate, 'Use a date like 2026-12-07').nullable().optional(),
+  pricePence: z.number().int('Use whole pence').min(0).max(100000).nullable().optional(),
+  source: z.enum(['manual', 'barcode', 'receipt', 'list', 'staples']).optional(),
+  shared: z.boolean().optional(),
 });
 
 function withStatus(item) {
@@ -166,8 +171,8 @@ api.get('/inventory/expiring', requireAuth, h(async (req, res) => {
 api.post('/inventory', requireAuth, h(async (req, res) => {
   const b = parse(itemSchema, req.body);
   const row = await one(
-    'INSERT INTO inventory_items (user_id, name, quantity, unit, category, expiry_date) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
-    [req.userId, b.name, b.quantity, b.unit, b.category === 'other' ? (matchCatalogue(b.name)?.category ?? 'other') : b.category, b.expiryDate ?? null],
+    'INSERT INTO inventory_items (user_id, name, quantity, unit, category, expiry_date, price_pence, source, shared) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',
+    [req.userId, b.name, b.quantity, b.unit, b.category === 'other' ? (matchCatalogue(b.name)?.category ?? 'other') : b.category, b.expiryDate ?? null, b.pricePence ?? null, b.source ?? 'manual', b.shared ?? false],
   );
   res.status(201).json({ item: withStatus(rowToItem(row)) });
 }));
@@ -182,8 +187,8 @@ api.post('/inventory/batch', requireAuth, h(async (req, res) => {
     const days = SHELF_LIFE_DAYS[cat];
     const expiry = b.expiryDate !== undefined ? b.expiryDate : days ? addDays(today(), days) : null;
     const row = await one(
-      'INSERT INTO inventory_items (user_id, name, quantity, unit, category, expiry_date) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
-      [req.userId, b.name, b.quantity, b.unit, cat, expiry],
+      'INSERT INTO inventory_items (user_id, name, quantity, unit, category, expiry_date, price_pence, source, shared) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',
+      [req.userId, b.name, b.quantity, b.unit, cat, expiry, b.pricePence ?? null, b.source ?? 'staples', b.shared ?? false],
     );
     out.push(withStatus(rowToItem(row)));
   }
@@ -196,8 +201,8 @@ api.patch('/inventory/:id', requireAuth, h(async (req, res) => {
   if (!cur) throw new HttpError(404, 'Item not found');
   const n = { ...rowToItem(cur), ...b };
   const row = await one(
-    'UPDATE inventory_items SET name=$3, quantity=$4, unit=$5, category=$6, expiry_date=$7 WHERE id=$1 AND user_id=$2 RETURNING *',
-    [req.params.id, req.userId, n.name, n.quantity, n.unit, n.category, n.expiryDate ?? null],
+    'UPDATE inventory_items SET name=$3, quantity=$4, unit=$5, category=$6, expiry_date=$7, price_pence=$8, shared=$9 WHERE id=$1 AND user_id=$2 RETURNING *',
+    [req.params.id, req.userId, n.name, n.quantity, n.unit, n.category, n.expiryDate ?? null, n.pricePence ?? null, n.shared ?? false],
   );
   res.json({ item: withStatus(rowToItem(row)) });
 }));

@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Card, Field, Notice, Screen, Section, T } from '@/components/ui';
-import { HealthFields, ProfileDraft, WeekFields, draftFrom, draftToBody } from '@/components/profileForm';
+import { Button, Card, Field, Notice, Screen, Section, Segmented, T } from '@/components/ui';
+import { HealthFields, ProfileDraft, Toggle, WeekFields, draftFrom, draftToBody } from '@/components/profileForm';
+import { HouseholdCard } from '@/components/household';
+import { readSettings, saveSettings } from '@/lib/settings';
+import { A11y, readA11y, saveA11y } from '@/theme';
 import { api } from '@/lib/api';
 import { storage } from '@/lib/storage';
 import { useAuth } from '@/lib/auth';
@@ -18,8 +21,30 @@ export default function Profile() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const set = (p: Partial<ProfileDraft>) => setD((x) => ({ ...x, ...p }));
+  const [a11y] = useState<A11y>(() => readA11y());
+  const [nearDeals, setNearDeals] = useState(() => readSettings().nearDeals);
 
   if (!user) return null;
+
+  // Display settings apply before the first render, so a change reloads the app (web).
+  const changeA11y = (next: Partial<A11y>) => {
+    saveA11y({ ...a11y, ...next });
+    if (Platform.OS === 'web') window.location.reload();
+  };
+
+  const changeNearDeals = async (on: boolean) => {
+    if (on && Platform.OS === 'web' && 'geolocation' in navigator) {
+      // Ask for location now, while the user is looking at the setting that needs it.
+      const ok = await new Promise<boolean>((resolve) => navigator.geolocation.getCurrentPosition(() => resolve(true), () => resolve(false), { timeout: 10000 }));
+      if (!ok) {
+        setMsg({ tone: 'error', text: 'Scran needs your location for this. Allow it in your browser settings, then try again.' });
+        return;
+      }
+      if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission().catch(() => null);
+    }
+    saveSettings({ nearDeals: on });
+    setNearDeals(on);
+  };
 
   const save = async () => {
     setBusy('save');
@@ -82,6 +107,56 @@ export default function Profile() {
         <HealthFields d={d} set={set} error={errors.healthConsent} />
       </Section>
       <Button label="Save changes" onPress={save} loading={busy === 'save'} style={{ marginTop: space.xl, alignSelf: 'flex-start' }} />
+
+      <Section title="Nutrition" style={{ marginTop: space.xxl }}>
+        <Card onPress={() => router.push('/nutrition')} accessibilityLabel="Nutrition targets and progress">
+          <T v="bodyStrong">Targets and progress</T>
+          <T v="small" color={colors.inkSoft} style={{ marginTop: 2 }}>
+            Set daily calories, protein and fibre, and compare this week's meals with last week's.
+          </T>
+        </Card>
+      </Section>
+
+      <Section title="Household">
+        <HouseholdCard />
+      </Section>
+
+      <Section title="Deals near you">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+          <T v="small" color={colors.inkSoft} style={{ flex: 1 }}>
+            While Scran is open, tell me when I'm within 400 m of a shop with a deal on something on my list. Your location is checked on this phone and used only for that one question, never stored.
+          </T>
+          <Toggle value={nearDeals} onChange={changeNearDeals} label="Tell me about deals near me" />
+        </View>
+      </Section>
+
+      <Section title="Display">
+        <T v="bodyStrong" style={{ marginBottom: space.sm }}>
+          Text size
+        </T>
+        <Segmented
+          label="Text size"
+          value={a11y.textSize}
+          onChange={(k) => changeA11y({ textSize: k })}
+          options={[
+            { key: 'normal', label: 'Standard' },
+            { key: 'large', label: 'Large' },
+            { key: 'larger', label: 'Larger' },
+          ]}
+        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, marginTop: space.lg }}>
+          <View style={{ flex: 1 }}>
+            <T v="bodyStrong">High contrast</T>
+            <T v="small" color={colors.inkSoft}>
+              Darker text and borders on a white page.
+            </T>
+          </View>
+          <Toggle value={a11y.highContrast} onChange={(v) => changeA11y({ highContrast: v })} label="High contrast" />
+        </View>
+        <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.sm }}>
+          Saved on this device. Scran also follows your phone's own text size.
+        </T>
+      </Section>
 
       <Section title="Your data">
         <T v="body" color={colors.inkSoft} style={{ marginBottom: space.lg }}>

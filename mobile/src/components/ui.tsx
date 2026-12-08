@@ -76,7 +76,7 @@ export function Screen({
   const { width } = useWindowDimensions();
   const path = usePathname();
   // On wide screens every page is one click away in the side rail, so "Back" only adds noise.
-  const showBack = back && (width < 900 || typeof back === 'string' || !['/budget', '/alerts', '/profile'].includes(path));
+  const showBack = back && (width < 900 || typeof back === 'string' || !['/budget', '/alerts', '/profile', '/nutrition'].includes(path));
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.ground }}

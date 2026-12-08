@@ -182,7 +182,9 @@ export default function Today() {
                 ))}
               </View>
               <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.sm }}>
-                Estimated from Scran's sample prices, checked {shortDate(chainDeals[0].asOf)}. Check the shelf before you buy.
+                {chainDeals.some((d: any) => d.sourceType === 'live')
+                  ? `Offers marked on the shop's website, read ${shortDate(chainDeals.find((d: any) => d.sourceType === 'live').asOf)}. Others are simulated from Scran's sample prices. Check the shelf before you buy.`
+                  : `Simulated from Scran's sample prices, checked ${shortDate(chainDeals[0].asOf)}. Check the shelf before you buy.`}
               </T>
             </Section>
           ) : null}

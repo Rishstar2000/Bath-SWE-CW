@@ -57,7 +57,7 @@ mobile/src
 
 Rules from the dev plan that the code keeps to:
 
-- Only `services/food/prices.js` knows where prices come from. Swap the adapter with `setPriceAdapter()`. A RapidAPI adapter switches on when `RAPIDAPI_KEY` and `RAPIDAPI_HOST` are set (D6).
+- Only `services/food/prices.js` knows where prices come from. Swap the adapter with `setPriceAdapter()`. The live adapter switches on when `RAPIDAPI_KEY` is set (D6): it lays stored shelf prices from `services/food/livePrices.js` over the sample prices, item by item and shop by shop.
 - Spending is written only through `domain/budget.js`.
 - Money is integer pence, dates are ISO `YYYY-MM-DD` in Europe/London, and JSON is camelCase.
 - Diet and allergies live in `health_profiles`, encrypted with AES-256-GCM, stored only with consent and deleted with the account (D3).
@@ -73,9 +73,11 @@ Rules from the dev plan that the code keeps to:
 | OSRM (routing.openstreetmap.de) | Walking and cycling routes | No |
 | OpenStreetMap tiles with Leaflet | Map | No |
 | Web Push (VAPID) | Expiry and deal alerts | Generated keys |
-| RapidAPI UK supermarket prices | Live prices (optional) | Yes |
+| [UK Supermarket Prices](https://rapidapi.com/highbrowfame/api/uk-supermarket-prices-tesco-sainsburys-asda-morrisons) on RapidAPI | Live shelf prices at Aldi, Sainsbury's, Morrisons, Lidl, Tesco and Asda (optional) | Yes, free plan: 50 calls a month |
 
 Without a RapidAPI key, prices come from Scran's labelled sample dataset (constraint C1). Each price says "Scran sample prices, 1 Dec 2026, estimate".
+
+With a key, live prices are never fetched while someone waits. One call is one search at one shop, and the free plan allows 50 a month, so the daily cron spends one call (`RAPIDAPI_DAILY_CALLS`) on the stalest price for the ingredient most used in current plans, and stops at `RAPIDAPI_MONTHLY_CALLS` (45). Each answer is matched to a catalogue item (the product must file under the same item in Scran's own matcher, plain fresh products beat tinned or UHT, nearest pack size wins), then stored in `api_cache` with the 20 search results, so matching can be re-run without spending calls. A stored price is shown for 45 days with its shop, source and date and no "estimate" label; every other item and shop keeps its sample price. `GET /api/prices/status` shows coverage and this month's calls. `POST /api/cron/prices?max=3` (with `CRON_SECRET`) tops up by hand, and `scripts/set-rapid-key.sh` stores a key from the clipboard in `backend/.env` and Vercel without printing it.
 
 ## API
 

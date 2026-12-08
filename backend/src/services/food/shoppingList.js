@@ -78,14 +78,18 @@ export function buildShoppingList({ recipes, inventory = [], budgetPence, priceT
     .map((c) => {
       let pence = 0;
       let deals = 0;
+      let live = 0;
       for (const i of toBuy) {
         const p = i.prices.find((x) => x.chain === c);
         if (!p) continue;
         pence += p.pence;
         if (p.discountPct) deals += 1;
+        if (p.sourceType === 'live') live += 1;
       }
       const name = toBuy.find((i) => i.prices.some((p) => p.chain === c))?.prices.find((p) => p.chain === c)?.chainName;
-      return { chain: c, chainName: name, pence, deals };
+      // live: how many of this shop's prices were read from its website, so a total made of real
+      // prices isn't compared silently against totals made of estimates (D2).
+      return { chain: c, chainName: name, pence, deals, live, items: toBuy.length };
     })
     .sort((a, b) => a.pence - b.pence);
 

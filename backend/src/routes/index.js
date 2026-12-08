@@ -11,6 +11,7 @@ import { dbCache } from '../lib/cache.js';
 import { ALLERGENS, ALLERGEN_KEYS, DIETS, DIET_KEYS } from '../services/food/allergens.js';
 import { CHAINS, SAMPLE_DATASET, SHELF_LIFE_DAYS, matchCatalogue } from '../services/food/catalogue.js';
 import { getDiscounts, getPrices } from '../services/food/prices.js';
+import { liveConfigured, liveCoverage, refreshLivePrices, usage as liveUsage } from '../services/food/livePrices.js';
 import { searchProducts } from '../services/food/openFoodFacts.js';
 import { findNearbyStores } from '../services/location/stores.js';
 import { getRoute } from '../services/location/route.js';
@@ -42,6 +43,14 @@ api.get('/health', h(async (_req, res) => {
 api.get('/meta', (_req, res) => {
   res.json({ allergens: ALLERGENS, diets: DIETS, chains: CHAINS.map(({ key, name }) => ({ key, name })), priceDataset: SAMPLE_DATASET });
 });
+
+// Where prices come from right now (D2): how many items have a live shelf price, and how much of
+// this month's free API allowance is left.
+api.get('/prices/status', h(async (_req, res) => {
+  if (!liveConfigured()) return res.json({ live: false, sample: SAMPLE_DATASET });
+  const [coverage, u] = await Promise.all([liveCoverage(), liveUsage()]);
+  res.json({ live: true, sample: SAMPLE_DATASET, coverage, usage: u });
+}));
 
 // ---------- Auth ----------
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, message: errorBody(429, 'Too many attempts. Wait 15 minutes and try again.') });
@@ -377,7 +386,18 @@ api.post('/notifications/test', requireAuth, h(async (req, res) => {
 api.get('/cron/daily', h(async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.get('authorization') !== `Bearer ${secret}`) throw new HttpError(401, 'Unauthorised');
-  res.json(await runDailyCheck());
+  const daily = await runDailyCheck();
+  // A small daily share of the monthly live-price allowance (free plan: 50 calls a month).
+  const prices = await refreshLivePrices({ max: Number(process.env.RAPIDAPI_DAILY_CALLS ?? 1) }).catch((e) => ({ error: e.message }));
+  res.json({ ...daily, prices });
+}));
+
+// Manual top-up of live prices (same secret). ?max= calls to spend, at most 3 per request (the function has 30 seconds).
+api.post('/cron/prices', h(async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.get('authorization') !== `Bearer ${secret}`) throw new HttpError(401, 'Unauthorised');
+  const max = Math.min(3, Math.max(1, Number(req.query.max) || 1));
+  res.json(await refreshLivePrices({ max }));
 }));
 
 // ---------- Dashboard ----------

@@ -1,9 +1,10 @@
 // Price Source Adapter (D2, D6). The planner and shopping list only ever call this module.
 // Every price it returns carries: source, sourceType ('sample' | 'live' | 'fallback'), asOf date and isEstimate.
-// A live feed (RapidAPI) replaces the sample adapter by changing only this file's adapter choice.
+// Live prices (RapidAPI) replace sample ones by changing only the adapter choice in app.js.
 import crypto from 'node:crypto';
 import { CATALOGUE, CHAINS, SAMPLE_DATASET, chainByKey, matchCatalogue, normaliseName } from './catalogue.js';
-import { isoWeekKey, today } from '../../lib/dates.js';
+import { isoWeekKey } from '../../lib/dates.js';
+import { loadLiveTable, toPrice } from './livePrices.js';
 
 function hashUnit(s) {
   const h = crypto.createHash('sha1').update(s).digest();
@@ -59,55 +60,32 @@ export const sampleAdapter = {
   },
 };
 
-// Optional live adapter for the RapidAPI "UK Supermarkets Product Pricing" API.
-// The response shape is mapped defensively; anything unexpected falls back to sample data.
-export function rapidApiAdapter({ key, host, path = '/search', fetchImpl = fetch, cache }) {
-  async function search(query) {
-    const cacheKey = `rapid:${normaliseName(query)}`;
-    const hit = cache ? await cache.get(cacheKey, 24 * 3600) : null;
-    if (hit) return hit;
-    const url = `https://${host}${path}?query=${encodeURIComponent(query)}`;
-    const res = await fetchImpl(url, {
-      headers: { 'x-rapidapi-key': key, 'x-rapidapi-host': host },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) throw new Error(`RapidAPI ${res.status}`);
-    const json = await res.json();
-    const list = Array.isArray(json) ? json : json.results || json.products || json.data || [];
-    if (cache) await cache.set(cacheKey, list);
-    return list;
-  }
+// Live adapter: stored shelf prices from the UK Supermarket Prices API (see livePrices.js) laid
+// over the sample prices. It never calls the network itself, so a shopping list stays fast (D4)
+// and works within the free plan. Shops and items without a fresh live price keep their sample
+// price and its "estimate" label.
+export function liveAdapter({ load = loadLiveTable } = {}) {
   return {
-    name: 'rapidapi',
+    name: 'live',
     async pricesForItem(item, opts) {
-      try {
-        const rows = await search(item.name);
-        const byChain = new Map();
-        for (const r of rows) {
-          const chain = chainByKey(normaliseName(r.supermarket || r.store || r.retailer || '').replace(/\s/g, ''));
-          const price = Number(r.price ?? r.current_price ?? r.priceGBP);
-          if (!chain || !Number.isFinite(price) || byChain.has(chain.key)) continue;
-          byChain.set(chain.key, {
-            chain: chain.key,
-            chainName: chain.name,
-            product: r.name || r.title || item.name,
-            pack: r.size || item.pack,
-            pence: Math.round(price < 100 ? price * 100 : price),
-            regularPence: Math.round(price < 100 ? price * 100 : price),
-            discountPct: null,
-            source: 'UK Supermarkets Product Pricing (RapidAPI)',
-            sourceType: 'live',
-            asOf: today(),
-            isEstimate: false,
-          });
-        }
-        const sample = await sampleAdapter.pricesForItem(item, opts);
-        return sample.map((s) => byChain.get(s.chain) ?? s);
-      } catch {
-        return sampleAdapter.pricesForItem(item, opts);
-      }
+      const [sample, table] = await Promise.all([sampleAdapter.pricesForItem(item, opts), load()]);
+      return sample.map((s) => {
+        const live = table.get(`${s.chain}:${item.key}`);
+        return live ? toPrice(s.chain, item.key, live) : s;
+      });
     },
-    discounts: sampleAdapter.discounts,
+    async discounts(chainKey, opts) {
+      const [sample, table] = await Promise.all([sampleAdapter.discounts(chainKey, opts), load()]);
+      const out = new Map(sample.map((d) => [d.itemKey, d]));
+      for (const item of CATALOGUE) {
+        const live = table.get(`${chainKey}:${item.key}`);
+        if (!live) continue;
+        // A live price replaces the simulated offer: a real reduction, or no deal at all.
+        if (live.discountPct) out.set(item.key, toPrice(chainKey, item.key, live));
+        else out.delete(item.key);
+      }
+      return [...out.values()];
+    },
   };
 }
 

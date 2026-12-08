@@ -8,12 +8,12 @@ import { money, shortDate } from '@/lib/format';
 import { allergenLabel } from '@/lib/meta';
 import { colors, radius, space } from '@/theme';
 
-type Price = { chain: string; chainName: string; pence: number; regularPence: number; discountPct: number | null; source: string; sourceType: string; asOf: string; isEstimate: boolean };
+type Price = { chain: string; chainName: string; pence: number; regularPence: number; discountPct: number | null; source: string; sourceType: string; asOf: string; isEstimate: boolean; product?: string; pack?: string | null };
 type Item = { key: string; name: string; pack: string | null; category: string; recipes: string[]; measures: string[]; have: boolean; inventoryName: string | null; bought: boolean; price: Price | null; cheapest: { chain: string; chainName: string; pence: number } | null };
 type List = {
   items: Item[];
   excluded: { name: string; recipe: string; allergens: string[] }[];
-  totals: { chain: string; chainName: string; pence: number; deals: number }[];
+  totals: { chain: string; chainName: string; pence: number; deals: number; live?: number; items?: number }[];
   chain: string;
   chainName: string;
   totalPence: number;
@@ -82,7 +82,8 @@ export default function ListScreen() {
   const pickedItems = toBuy.filter((i) => picked.has(i.key));
   const pickedTotal = pickedItems.reduce((s, i) => s + (i.price?.pence ?? 0), 0);
   const left = toBuy.filter((i) => !i.bought).length;
-  const asOf = toBuy.find((i) => i.price)?.price?.asOf;
+  const asOf = toBuy.find((i) => i.price && i.price.sourceType !== 'live')?.price?.asOf;
+  const liveCount = toBuy.filter((i) => i.price?.sourceType === 'live').length;
 
   const toggle = (k: string) =>
     setPicked((p) => {
@@ -139,7 +140,7 @@ export default function ListScreen() {
                 }}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
-                accessibilityLabel={`${t.chainName}, ${money(t.pence)}`}
+                accessibilityLabel={`${t.chainName}, ${money(t.pence)}${t.live ? `, ${t.live} of ${t.items} prices from the shop's website` : ', estimated'}`}
                 style={({ hovered, focused }: any) => [
                   { minWidth: 104, paddingVertical: space.md, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1.5, backgroundColor: colors.surface, borderColor: on ? colors.ink : hovered ? colors.inkFaint : colors.line, margin: 2 },
                   focused && focusRing,
@@ -153,10 +154,18 @@ export default function ListScreen() {
                 <T v="tiny" color={colors.inkSoft}>
                   {idx === 0 ? 'Cheapest' : `+${money(t.pence - list.totals[0].pence)}`}
                 </T>
+                <T v="tiny" color={colors.inkSoft}>
+                  {t.live ? `${t.live} of ${t.items} shop prices` : 'estimated'}
+                </T>
               </Pressable>
             );
           })}
         </ScrollView>
+        {list.totals.some((t) => t.live) && list.totals.some((t) => !t.live) ? (
+          <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.sm }}>
+            Totals marked "estimated" use Scran's sample prices, so they can be off in either direction. Compare them with care.
+          </T>
+        ) : null}
 
         <View style={{ marginTop: space.xl }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: space.sm }}>
@@ -215,7 +224,7 @@ export default function ListScreen() {
                             {i.name}
                           </T>
                           <T v="small" color={colors.inkSoft} numberOfLines={1}>
-                            {[i.pack, `for ${i.recipes.slice(0, 2).join(', ')}${i.recipes.length > 2 ? ` and ${i.recipes.length - 2} more` : ''}`].filter(Boolean).join(', ')}
+                            {[i.price?.sourceType === 'live' ? i.price.pack ?? i.pack : i.pack, `for ${i.recipes.slice(0, 2).join(', ')}${i.recipes.length > 2 ? ` and ${i.recipes.length - 2} more` : ''}`].filter(Boolean).join(', ')}
                           </T>
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
@@ -234,6 +243,10 @@ export default function ListScreen() {
                           {i.price?.sourceType === 'fallback' ? (
                             <T v="tiny" color={colors.inkSoft}>
                               rough guess
+                            </T>
+                          ) : i.price?.sourceType === 'live' ? (
+                            <T v="tiny" color={colors.inkSoft}>
+                              shop price, checked {shortDate(i.price.asOf)}
                             </T>
                           ) : null}
                         </View>
@@ -267,7 +280,9 @@ export default function ListScreen() {
               )}
             </Section>
             <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.xl }}>
-              {`Every price here is an estimate from Scran's sample price list${asOf ? `, last updated ${shortDate(asOf)}` : ''}, not a live shop price. ${list.estimatedItems} of ${toBuy.length} items are priced this way. Check the shelf before you buy.`}
+              {liveCount
+                ? `${liveCount} of ${toBuy.length} prices were read from ${list.chainName}'s website on the date shown. The other ${list.estimatedItems} are estimates from Scran's sample price list${asOf ? `, last updated ${shortDate(asOf)}` : ''}. Prices change, so check the shelf before you buy.`
+                : `Every price here is an estimate from Scran's sample price list${asOf ? `, last updated ${shortDate(asOf)}` : ''}, not a live shop price. Check the shelf before you buy.`}
             </T>
           </View>
         </View>

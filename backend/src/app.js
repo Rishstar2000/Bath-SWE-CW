@@ -4,13 +4,11 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { errorBody, errorHandler } from './lib/http.js';
 import { api } from './routes/index.js';
-import { rapidApiAdapter, setPriceAdapter } from './services/food/prices.js';
-import { dbCache } from './lib/cache.js';
+import { liveAdapter, setPriceAdapter } from './services/food/prices.js';
+import { liveConfigured } from './services/food/livePrices.js';
 
 // D6: switching to live prices is configuration only. The planner and list never change.
-if (process.env.RAPIDAPI_KEY && process.env.RAPIDAPI_HOST) {
-  setPriceAdapter(rapidApiAdapter({ key: process.env.RAPIDAPI_KEY, host: process.env.RAPIDAPI_HOST, path: process.env.RAPIDAPI_PATH || '/search', cache: dbCache }));
-}
+if (liveConfigured()) setPriceAdapter(liveAdapter());
 
 export function createApp() {
   const app = express();

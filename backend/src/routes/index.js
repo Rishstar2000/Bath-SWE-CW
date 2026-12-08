@@ -20,7 +20,7 @@ import { pushConfigured, sendNotification } from '../services/notifications/push
 import { addSpending, budgetSummary, deleteSpending } from '../domain/budget.js';
 import { listInventory, rowToItem } from '../domain/inventory.js';
 import { getProfile, saveHealth } from '../domain/profile.js';
-import { createPlan, currentPlan, markBought, markCooked, shoppingList, swapRecipe, unmarkCooked } from '../domain/plan.js';
+import { createPlan, currentPlan, markBought, markCooked, shoppingList, swapRecipe, syncCost, unmarkCooked } from '../domain/plan.js';
 import { getRecipe, loadRecipes, makeLookup } from '../domain/recipes.js';
 import { recipeAllergens } from '../services/food/allergens.js';
 import { checkUser, runDailyCheck } from '../domain/daily.js';
@@ -273,7 +273,10 @@ api.get('/recipes/:id', requireAuth, h(async (req, res) => {
   res.json({ recipe: { ...recipe, ingredients, ...summary } });
 }));
 
-api.get('/plan', requireAuth, h(async (req, res) => res.json({ plan: await currentPlan(req.userId) })));
+api.get('/plan', requireAuth, h(async (req, res) => {
+  const plan = await currentPlan(req.userId);
+  res.json({ plan: plan && !plan.stale ? { ...plan, ...(await syncCost(req.userId, plan)) } : plan });
+}));
 
 api.post('/plan', requireAuth, h(async (req, res) => {
   const { seed } = parse(z.object({ seed: z.number().int().optional() }), req.body);
@@ -424,7 +427,7 @@ api.get('/dashboard', requireAuth, h(async (req, res) => {
     pantryCount: inventory.length,
     todayMeals: todays?.meals ?? [],
     hasPlan: Boolean(plan && !plan.stale),
-    planCostPence: plan && !plan.stale ? plan.estimatedCostPence : null,
+    planCostPence: plan && !plan.stale ? list?.totalPence ?? plan.estimatedCostPence : null,
     unreadNotifications: unread?.n ?? 0,
     preferredChain: profile.preferredChain,
     weekEndsOn: addDays(budget.weekStart, 6),

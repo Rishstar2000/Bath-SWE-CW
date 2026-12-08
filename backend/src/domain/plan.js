@@ -105,9 +105,12 @@ export async function createPlan(userId, { seed = Date.now() % 100000, keep = []
 
 // The planner's cost is a quick estimate at the cheapest prices. Once the plan is saved,
 // replace it with the shopping list's own total so Today, Plan and List quote one number.
-async function syncCost(userId, data) {
+// Prices move (live prices refresh daily), so the plan's cost is re-read from the list whenever
+// the plan is shown, and saved only when it has changed.
+export async function syncCost(userId, data) {
   const list = await shoppingList(userId);
   if (!list) return data;
+  if (data.estimatedCostPence === list.totalPence && data.costChain === list.chainName) return data;
   const synced = { ...data, estimatedCostPence: list.totalPence, costChain: list.chainName };
   await query('UPDATE meal_plans SET data = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart(), JSON.stringify(synced)]);
   return synced;

@@ -16,24 +16,22 @@ export const colors = {
   focus: '#1D5FD0',
 };
 
-// Two faces, both chosen for the job (see DESIGN.md):
-// Atkinson Hyperlegible Next for reading: drawn by the Braille Institute so 1/l/I and 0/O never
-// blur, which matters on use-by dates, prices and allergen lists.
-// Barlow Semi Condensed for headings and big numbers: the narrow, bold voice of a shelf-edge label.
+// DM Sans throughout: a plain, open grotesque that stays readable at the small sizes Scran leans on
+// (use-by dates, prices, allergen lists). Hierarchy comes from size and weight, not a second face.
 export const font = {
-  regular: 'AtkinsonHyperlegibleNext_400Regular',
-  medium: 'AtkinsonHyperlegibleNext_500Medium',
-  semibold: 'AtkinsonHyperlegibleNext_600SemiBold',
-  bold: 'AtkinsonHyperlegibleNext_700Bold',
-  label: 'BarlowSemiCondensed_600SemiBold',
-  heavy: 'BarlowSemiCondensed_700Bold',
+  regular: 'DMSans_400Regular',
+  medium: 'DMSans_500Medium',
+  semibold: 'DMSans_600SemiBold',
+  bold: 'DMSans_700Bold',
+  label: 'DMSans_600SemiBold',
+  heavy: 'DMSans_700Bold',
 };
 
 // Type scale (px). Big steps so hierarchy reads at a glance.
 export const type = {
-  display: { fontFamily: font.heavy, fontSize: 46, lineHeight: 46, letterSpacing: -0.6 },
-  title: { fontFamily: font.heavy, fontSize: 32, lineHeight: 34, letterSpacing: -0.3 },
-  heading: { fontFamily: font.label, fontSize: 22, lineHeight: 26, letterSpacing: -0.1 },
+  display: { fontFamily: font.heavy, fontSize: 44, lineHeight: 48, letterSpacing: -1.2 },
+  title: { fontFamily: font.heavy, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 },
+  heading: { fontFamily: font.label, fontSize: 21, lineHeight: 27, letterSpacing: -0.3 },
   body: { fontFamily: font.regular, fontSize: 16, lineHeight: 24 },
   bodyStrong: { fontFamily: font.bold, fontSize: 16, lineHeight: 24 },
   small: { fontFamily: font.regular, fontSize: 14, lineHeight: 20 },

@@ -17,7 +17,7 @@ type Props = {
 function pin(label: string, on: boolean) {
   return L.divIcon({
     className: '',
-    html: `<div style="transform:translate(-50%,-100%);display:inline-block;white-space:nowrap;font:700 12px AtkinsonHyperlegibleNext_700Bold,sans-serif;padding:3px 7px;border-radius:4px;background:${on ? colors.beet : '#fff'};color:${on ? '#fff' : colors.ink};border:1.5px solid ${on ? colors.beet : colors.ink};box-shadow:0 1px 0 rgba(0,0,0,.08)">${label.replace(/[<>&"]/g, '')}</div>`,
+    html: `<div style="transform:translate(-50%,-100%);display:inline-block;white-space:nowrap;font:700 12px DMSans_700Bold,sans-serif;padding:3px 7px;border-radius:4px;background:${on ? colors.beet : '#fff'};color:${on ? '#fff' : colors.ink};border:1.5px solid ${on ? colors.beet : colors.ink};box-shadow:0 1px 0 rgba(0,0,0,.08)">${label.replace(/[<>&"]/g, '')}</div>`,
     iconSize: [0, 0],
   });
 }

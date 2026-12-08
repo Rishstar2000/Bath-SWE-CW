@@ -21,12 +21,9 @@ Yellow is never decoration. If it's on screen, money or food waste is involved.
 
 ## Type
 
-Two faces, each picked for a job the app does:
+One face, **DM Sans** (400/500/600/700), for everything. It's a plain, open grotesque with clear shapes at small sizes, which is where Scran's important text lives: use-by dates, prices and allergen lists. Hierarchy comes from size and weight alone.
 
-- **Atkinson Hyperlegible Next** (400/500/600/700) for everything you read. The Braille Institute designed it so look-alike characters (1, l and I; 0 and O; 5 and S) stay distinct. In Scran the small text is use-by dates, prices and allergen lists, where a misread matters.
-- **Barlow Semi Condensed** (600/700) for headings and big numbers. It has the narrow, bold voice of a supermarket shelf-edge label, so "£28.60 left" reads like a price tag.
-
-The scale takes big steps (46/32/22/16/14/12) so hierarchy reads without colour. Prices use tabular figures. We replaced Bricolage Grotesque because it's one of the faces AI tools pick by default.
+The scale takes big steps (44/30/21/16/14/12) so hierarchy reads without colour. Headings are bold with slightly tightened tracking. Prices use tabular figures. The team chose DM Sans after Atkinson Hyperlegible Next with Barlow Semi Condensed. Bricolage Grotesque was dropped earlier because it's one of the faces AI tools pick by default.
 
 ## Signature detail
 

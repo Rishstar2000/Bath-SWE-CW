@@ -98,7 +98,9 @@ GET /dashboard      GET /cron/daily (Bearer CRON_SECRET)   GET /health
 
 `vercel.json` builds the Expo web export into `public/` and serves the API as one serverless function (`api/index.js`). A Vercel cron calls `/api/cron/daily` at 07:00 UTC for expiry alerts. Required environment variables are `JWT_SECRET`, `HEALTH_DATA_KEY`, `CRON_SECRET` and the three `VAPID_*` keys.
 
-**The preview has no persistent database yet.** It runs PGlite in memory, so accounts made there can vanish when the server restarts (the demo account is reseeded each time, and the sign-up page says so). To make it permanent, add a Postgres database (for example `vercel integration add neon`, or any Postgres URL) as `DATABASE_URL` and redeploy. The schema is created on first start.
+The live site uses **Neon Postgres** (free plan, London, `lhr1`), connected through the Vercel integration, which sets `DATABASE_URL`. Recipes, price lookups and accounts persist, so a cold start only connects to the database. Without `DATABASE_URL` the API falls back to in-memory PGlite, which suits a quick preview but loses data when an instance restarts.
+
+Run `npm run e2e -- https://scran-two.vercel.app` to walk a throwaway account through the whole week on the live site (27 steps, about 15 s).
 
 ## Where it differs from the plan
 

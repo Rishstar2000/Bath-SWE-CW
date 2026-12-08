@@ -23,6 +23,7 @@ function toProduct(p) {
     nutriscore: p.nutriscore_grade && p.nutriscore_grade !== 'unknown' ? p.nutriscore_grade.toUpperCase() : null,
     kcalPer100g: Number.isFinite(n['energy-kcal_100g']) ? Math.round(n['energy-kcal_100g']) : null,
     proteinPer100g: Number.isFinite(n.proteins_100g) ? Math.round(n.proteins_100g * 10) / 10 : null,
+    allergensKnown: true,
     source: 'Open Food Facts',
     url: p.code ? `${BASE}/product/${p.code}` : null,
   };
@@ -40,19 +41,26 @@ const PRODUCT = 'https://world.openfoodfacts.org/api/v2/product';
 
 // Search (search-a-licious) finds codes; allergen tags come from the product endpoint.
 export async function searchProducts(query, { fetchImpl = fetch, cache, limit = 6 } = {}) {
-  const key = `off:search:v2:${normaliseName(query)}`;
+  const key = `off:search:v3:${normaliseName(query)}`;
   if (cache) {
     const hit = await cache.get(key, 7 * 24 * 3600);
     if (hit) return hit;
   }
-  const url = `${SEARCH}?q=${encodeURIComponent(query)}&page_size=${limit}&fields=code,product_name`;
+  const url = `${SEARCH}?q=${encodeURIComponent(query)}&page_size=${limit}&fields=code,product_name,brands,quantity`;
   const res = await fetchImpl(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`Open Food Facts search returned ${res.status}`);
   const json = await res.json();
-  const codes = (json.hits || []).filter((h) => h.code && h.product_name).map((h) => h.code);
-  const details = await Promise.allSettled(codes.map((code) => getProduct(code, { fetchImpl })));
-  const products = details.flatMap((d) => (d.status === 'fulfilled' && d.value ? [d.value] : []));
-  if (cache) await cache.set(key, products);
+  const hits = (json.hits || []).filter((h) => h.code && h.product_name);
+  const details = await Promise.allSettled(hits.map((h) => getProduct(h.code, { fetchImpl })));
+  const products = hits.map((h, i) => {
+    const d = details[i];
+    if (d.status === 'fulfilled' && d.value) return d.value;
+    // Product details didn't load (rate limit or timeout): keep the hit, with allergens
+    // marked unknown rather than "none", so nothing downstream treats it as safe.
+    return { ...toProduct(h), allergens: [], allergensKnown: false, allergenDataComplete: false };
+  });
+  // Cache only complete answers. An empty or partial result is retried next time.
+  if (cache && products.length && products.every((p) => p.allergensKnown !== false)) await cache.set(key, products);
   return products;
 }
 

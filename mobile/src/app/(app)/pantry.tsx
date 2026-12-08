@@ -9,7 +9,7 @@ import { allergenLabel } from '@/lib/meta';
 import { colors, radius, space } from '@/theme';
 
 type Item = { id: string; name: string; quantity: number; unit: string; category: string; expiryDate: string | null; status: string; daysLeft: number | null };
-type Product = { code: string; name: string; brand: string | null; quantity: string | null; image: string | null; allergens: string[]; nutriscore: string | null; kcalPer100g: number | null };
+type Product = { code: string; name: string; brand: string | null; quantity: string | null; image: string | null; allergens: string[]; allergensKnown?: boolean; nutriscore: string | null; kcalPer100g: number | null };
 
 const QUICK = [
   { label: 'Today', days: 0 },
@@ -103,7 +103,7 @@ function AddForm({ onAdded, onClose }: { onAdded: (i: Item) => void; onClose: ()
                   {p.name}
                 </T>
                 <T v="tiny" color={colors.inkSoft} numberOfLines={1}>
-                  {[p.brand, p.quantity, p.allergens.length ? `Contains ${p.allergens.map(allergenLabel).join(', ').toLowerCase()}` : null].filter(Boolean).join(', ')}
+                  {[p.brand, p.quantity, p.allergensKnown === false ? 'Allergens not checked' : p.allergens.length ? `Contains ${p.allergens.map(allergenLabel).join(', ').toLowerCase()}` : null].filter(Boolean).join(', ')}
                 </T>
               </View>
             </Pressable>
@@ -115,7 +115,7 @@ function AddForm({ onAdded, onClose }: { onAdded: (i: Item) => void; onClose: ()
       ) : null}
       {picked ? (
         <Notice style={{ marginTop: -space.sm, marginBottom: space.lg }}>
-          {`${picked.name}${picked.brand ? ` by ${picked.brand}` : ''}. ${picked.allergens.length ? `Contains ${picked.allergens.map(allergenLabel).join(', ').toLowerCase()}.` : 'No allergens listed.'}${picked.nutriscore ? ` Nutri-Score ${picked.nutriscore}.` : ''}${picked.kcalPer100g != null ? ` ${picked.kcalPer100g} kcal per 100 g.` : ''}`}
+          {`${picked.name}${picked.brand ? ` by ${picked.brand}` : ''}. ${picked.allergensKnown === false ? 'Allergens could not be checked, so read the label.' : picked.allergens.length ? `Contains ${picked.allergens.map(allergenLabel).join(', ').toLowerCase()}.` : 'No allergens listed.'}${picked.nutriscore ? ` Nutri-Score ${picked.nutriscore}.` : ''}${picked.kcalPer100g != null ? ` ${picked.kcalPer100g} kcal per 100 g.` : ''}`}
         </Notice>
       ) : null}
       <View style={{ flexDirection: 'row', gap: space.md }}>

@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Users (Person A) ----------
+
+model User {
+  id            String          @id @default(cuid())
+  email         String          @unique
+  passwordHash  String
+  name          String
+  createdAt     DateTime        @default(now())
+  healthProfile HealthProfile?
+  inventory     InventoryItem[]
+  budgets       Budget[]
+  transactions  Transaction[]
+}
+
+// Kept separate from User: special-category health data under UK GDPR (D3)
+model HealthProfile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  allergies          String[]
+  dietaryPreferences String[]
+  consentGivenAt     DateTime
+  updatedAt          DateTime @updatedAt
+}
+
+// ---------- Inventory and budget (Person A) ----------
+
+model InventoryItem {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  quantity   Float
+  unit       String?
+  expiryDate DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+enum BudgetPeriod {
+  WEEKLY
+  MONTHLY
+}
+
+model Budget {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amountPence Int
+  period      BudgetPeriod
+  startDate   DateTime
+}
+
+// Spending is only written by "mark as bought" (one writer rule)
+model Transaction {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amountPence Int
+  description String
+  createdAt   DateTime @default(now())
+}
+
+// ---------- Shared: stores (filled by C), products and prices (filled by B) ----------
+
+model Store {
+  id        String @id @default(cuid())
+  name      String
+  chain     String
+  latitude  Float
+  longitude Float
+}
+
+model Product {
+  id      String  @id @default(cuid())
+  name    String
+  barcode String? @unique
+  prices  Price[]
+}
+
+// Every price shows its source, date and estimate label (D2)
+model Price {
+  id                 String   @id @default(cuid())
+  productId          String
+  product            Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  chain              String
+  pricePence         Int
+  originalPricePence Int?
+  isDiscount         Boolean  @default(false)
+  isEstimate         Boolean  @default(true)
+  source             String
+  retrievedAt        DateTime
+}
+
+model Recipe {
+  id           String   @id @default(cuid())
+  name         String
+  instructions String
+  ingredients  Json
+  allergens    String[]
+}

@@ -1,9 +1,14 @@
-:root {
-  --font-display:
-    Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
-    Segoe UI Symbol, Noto Color Emoji;
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
-  --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
-  --font-serif: Georgia, 'Times New Roman', serif;
+/* Keyboard focus only: a clear ring on :focus-visible, nothing on mouse or touch. */
+:focus:not(:focus-visible) { outline: none; }
+[tabindex]:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, [role='button']:focus-visible, [role='link']:focus-visible, [role='checkbox']:focus-visible, [role='radio']:focus-visible, [role='switch']:focus-visible, [role='tab']:focus-visible {
+  outline: 2px solid #1D5FD0;
+  outline-offset: 2px;
+  border-radius: 8px;
 }
+input:focus-visible { outline: none; }
+html, body { background: #F3F4F1; }
+::selection { background: #FFD23F; color: #1C201E; }
+.leaflet-container { font-family: BricolageGrotesque_400Regular, system-ui, sans-serif; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+.scran-tiles { filter: grayscale(1) contrast(0.92) brightness(1.04); }
+.leaflet-control-attribution { font-size: 11px; }

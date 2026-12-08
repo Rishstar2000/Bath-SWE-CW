@@ -17,7 +17,7 @@ export async function seedDemo(db) {
   await db.query('INSERT INTO profiles (user_id, weekly_budget_pence, shopping_trips_per_week, meals_per_day, preferred_chain, cook_once_eat_twice) VALUES ($1, 3500, 1, 2, $2, true)', [id, 'aldi']);
   await db.query('INSERT INTO health_profiles (user_id, data_enc, consent_at) VALUES ($1, $2, now())', [id, encryptJson({ diet: 'none', allergies: ['peanuts', 'nuts'] })]);
   const pantry = [
-    ['Semi-skimmed milk', 1, 'pints', 'dairy', 1],
+    ['Semi-skimmed milk', 1, 'bottle, 4 pints', 'dairy', 1],
     ['Spinach', 1, 'bag', 'produce', 2],
     ['Chicken thighs', 500, 'g', 'meat', 2],
     ['Greek-style yogurt', 1, 'pot', 'dairy', 4],

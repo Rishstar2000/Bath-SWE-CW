@@ -54,7 +54,8 @@ export function buildShoppingList({ recipes, inventory = [], budgetPence, priceT
 
   const items = [];
   for (const line of lines.values()) {
-    const have = findInInventory(line.key, line.name, inventory);
+    // Bought this week beats 'in the pantry': buying it is what put it there.
+    const have = bought.has(line.key) ? null : findInInventory(line.key, line.name, inventory);
     const priced = priceTable.get(line.key);
     const prices = priced?.prices ?? [];
     const cheapest = prices.reduce((a, b) => (!a || b.pence < a.pence ? b : a), null);

@@ -9,7 +9,7 @@ import { addDays, isIsoDate, today } from '../lib/dates.js';
 import { HttpError, parse } from '../lib/http.js';
 import { dbCache } from '../lib/cache.js';
 import { ALLERGENS, ALLERGEN_KEYS, DIETS, DIET_KEYS } from '../services/food/allergens.js';
-import { CHAINS, SAMPLE_DATASET } from '../services/food/catalogue.js';
+import { CHAINS, SAMPLE_DATASET, matchCatalogue } from '../services/food/catalogue.js';
 import { getDiscounts, getPrices } from '../services/food/prices.js';
 import { searchProducts } from '../services/food/openFoodFacts.js';
 import { findNearbyStores } from '../services/location/stores.js';
@@ -153,7 +153,7 @@ api.post('/inventory', requireAuth, h(async (req, res) => {
   const b = parse(itemSchema, req.body);
   const row = await one(
     'INSERT INTO inventory_items (user_id, name, quantity, unit, category, expiry_date) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
-    [req.userId, b.name, b.quantity, b.unit, b.category, b.expiryDate ?? null],
+    [req.userId, b.name, b.quantity, b.unit, b.category === 'other' ? (matchCatalogue(b.name)?.category ?? 'other') : b.category, b.expiryDate ?? null],
   );
   res.status(201).json({ item: withStatus(rowToItem(row)) });
 }));

@@ -94,9 +94,10 @@ async function nominatim(lat, lng, radius, fetchImpl) {
 export async function findNearbyStores(lat, lng, { radius = 2500, fetchImpl = fetch, cache } = {}) {
   const rLat = Math.round(lat * 100) / 100;
   const rLng = Math.round(lng * 100) / 100;
-  const key = `stores:${rLat}:${rLng}:${radius}`;
-  let stores = cache ? await cache.get(key, 7 * 24 * 3600) : null;
-  let source = 'cache';
+  const key = `stores:v2:${rLat}:${rLng}:${radius}`;
+  const hit = cache ? await cache.get(key, 7 * 24 * 3600) : null;
+  let stores = hit?.stores ?? null;
+  let source = hit?.source ?? 'OpenStreetMap';
   if (!stores) {
     try {
       stores = await overpass(rLat, rLng, radius + 800, fetchImpl);
@@ -105,7 +106,7 @@ export async function findNearbyStores(lat, lng, { radius = 2500, fetchImpl = fe
       stores = await nominatim(rLat, rLng, radius + 800, fetchImpl);
       source = 'OpenStreetMap (Nominatim)';
     }
-    if (cache && stores.length) await cache.set(key, stores);
+    if (cache && stores.length) await cache.set(key, { stores, source });
   }
   const origin = { lat, lng };
   const withDistance = stores

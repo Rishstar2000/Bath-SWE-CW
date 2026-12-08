@@ -17,3 +17,7 @@ pgdata/
 test-results/
 playwright-report/
 /mobile/public/vendor/
+
+# Python (from the team base)
+venv/
+__pycache__/

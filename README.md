@@ -1,5 +1,7 @@
 # Scran
 
+Budget meal planning app for students (CM22007, Group 18).
+
 Meal planning for students on a budget. Scran plans a week of meals around what's already in your fridge, never includes what you're allergic to, prices the shopping list across nine UK supermarkets, shows the nearest shops with a walking route and warns you two days before food goes off.
 
 **Live preview:** https://scran-two.vercel.app (demo account: `demo@scran.app` / `scran-demo-2026`, or tap "Try the demo account")
@@ -136,3 +138,8 @@ Run `npm run e2e -- https://scran-two.vercel.app` to walk a throwaway account th
 - Not possible on the web, installed or not: alerts based on your location while Scran is closed. "Deals near you" works while it is open. Background alerts would need a native build with geofencing.
 - FR-2.3 (adjusting food for prescriptions and diagnoses) is left out on purpose: it would need clinical data and advice Scran cannot give safely. Diet and the 14 allergens cover FR-2.1, and every recommendation says it is not medical advice (NFR-4).
 - Web first. The Expo app runs on iOS and Android too, but the map is a placeholder on native and push is web push only.
+
+## Team base and API contract
+
+The team's first backend (Prisma, port 3000, `feature/a-base`, merged in PR #1) is kept in this repo's history. Scran replaced it with its own Express backend, as the team agreed, and still serves the routes in `docs/API_CONTRACT.md` (see `backend/src/routes/contract.js`). Work on your own branch, open a PR into `main`, and never commit `.env`.
+

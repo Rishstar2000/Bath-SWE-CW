@@ -13,9 +13,10 @@ import {
   View,
   ViewStyle,
   RefreshControl,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { colors, font, radius, space, type } from '@/theme';
 
 type Variant = keyof typeof type;
@@ -72,6 +73,10 @@ export function Screen({
   wide?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const path = usePathname();
+  // On wide screens every page is one click away in the side rail, so "Back" only adds noise.
+  const showBack = back && (width < 900 || typeof back === 'string' || !['/budget', '/alerts', '/profile'].includes(path));
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.ground }}
@@ -79,7 +84,7 @@ export function Screen({
       keyboardShouldPersistTaps="handled"
       refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.beet} /> : undefined}>
       <View style={{ width: '100%', maxWidth: wide ? 880 : 640, alignSelf: 'center' }}>
-        {back ? (
+        {showBack ? (
           <Pressable
             onPress={() => (typeof back === 'string' ? router.replace(back as any) : router.canGoBack() ? router.back() : router.replace('/'))}
             accessibilityRole="link"
@@ -97,19 +102,21 @@ export function Screen({
         ) : null}
         {title ? (
           <View style={styles.screenHead}>
-            <View style={{ flex: 1 }}>
-              <T v="title">{title}</T>
-              {intro ? (
-                typeof intro === 'string' ? (
-                  <T v="body" color={colors.inkSoft} style={{ marginTop: space.xs }}>
-                    {intro}
-                  </T>
-                ) : (
-                  intro
-                )
-              ) : null}
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md }}>
+              <T v="title" style={{ flex: 1 }}>
+                {title}
+              </T>
+              {right}
             </View>
-            {right}
+            {intro ? (
+              typeof intro === 'string' ? (
+                <T v="body" color={colors.inkSoft} style={{ marginTop: space.xs }}>
+                  {intro}
+                </T>
+              ) : (
+                intro
+              )
+            ) : null}
           </View>
         ) : null}
         {children}
@@ -371,7 +378,7 @@ export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 export const styles = StyleSheet.create({
-  screenHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginBottom: space.xl },
+  screenHead: { marginBottom: space.xl },
   button: {
     flexDirection: 'row',
     alignItems: 'center',

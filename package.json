@@ -1,0 +1,13 @@
+{
+  "name": "scran",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install:all": "npm install --prefix backend && npm install --prefix mobile",
+    "build": "cd mobile && EXPO_PUBLIC_API_URL= npx expo export -p web --output-dir ../public",
+    "test": "npm test --prefix backend",
+    "dev:api": "npm run dev --prefix backend",
+    "dev:web": "cd mobile && EXPO_PUBLIC_API_URL=http://localhost:4000 npx expo start --web"
+  },
+  "engines": { "node": ">=20" }
+}

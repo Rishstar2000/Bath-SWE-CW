@@ -8,6 +8,18 @@ import { findInInventory, ingredientKey } from './shoppingList.js';
 
 const NOT_MAINS = new Set(['Dessert', 'Side', 'Starter', 'Breakfast']);
 
+// TheMealDB files some condiments under main categories ("Red onion pickle" is Vegan).
+// A dish whose head noun is a condiment is not a meal, unless it is "X in/with Y sauce".
+const CONDIMENT = /\b(jam|pickles?|sauce|chutney|relish|dressing|dip|salsa|marmalade|syrup|stock|broth|paste|mayo|mayonnaise|butter|spread|seasoning|marinade|vinaigrette|pesto|sauerkraut|kimchi|slaw|coleslaw|raita|hummus|houmous|guacamole|gravy|compote|curd|ketchup)$/i;
+export function isCondiment(name = '') {
+  const parts = [name.replace(/\(.*?\)/g, ''), ...(name.match(/\((.*?)\)/g) || []).map((p) => p.slice(1, -1))];
+  return parts.some((p) => {
+    const t = p.replace(/\brecipe\b/gi, '').trim();
+    return CONDIMENT.test(t) && !/\b(in|with|and)\b/i.test(t);
+  });
+}
+export const isMain = (r) => !NOT_MAINS.has(r.category) && !isCondiment(r.name);
+
 export function slotsFor(mealsPerDay) {
   if (mealsPerDay <= 1) return ['Dinner'];
   if (mealsPerDay === 2) return ['Lunch', 'Dinner'];
@@ -49,7 +61,7 @@ function prepare(recipe, inventory, startDate) {
  */
 export function generatePlan({ recipes, inventory = [], priceOf, budgetPence, mealsPerDay = 2, cookOnceEatTwice = true, startDate, seed = 0, exclude = [] }) {
   const slots = slotsFor(mealsPerDay);
-  const mains = recipes.filter((r) => !NOT_MAINS.has(r.category) && !exclude.includes(r.id)).map((r) => prepare(r, inventory, startDate));
+  const mains = recipes.filter((r) => isMain(r) && !exclude.includes(r.id)).map((r) => prepare(r, inventory, startDate));
   const breakfasts = recipes.filter((r) => r.category === 'Breakfast' && !exclude.includes(r.id)).map((r) => prepare(r, inventory, startDate));
 
   const needsLunch = slots.includes('Lunch');

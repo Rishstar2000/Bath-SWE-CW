@@ -35,6 +35,17 @@ export default function RootLayout() {
     if (Platform.OS === 'web') {
       document.body.style.backgroundColor = colors.ground;
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+      // Installable on a phone home screen: manifest, touch icon and a description for link previews.
+      const head = document.head;
+      const add = (tag: string, attrs: Record<string, string>) => {
+        if (head.querySelector(`${tag}[${Object.keys(attrs)[0]}="${Object.values(attrs)[0]}"]`)) return;
+        const el = document.createElement(tag);
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+        head.appendChild(el);
+      };
+      add('link', { rel: 'manifest', href: '/manifest.json' });
+      add('link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' });
+      add('meta', { name: 'description', content: 'A week of meals that fits your budget, uses what is in the fridge first and leaves out what you are allergic to.' });
     }
   }, []);
 

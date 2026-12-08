@@ -48,3 +48,21 @@ describe('shopping list', () => {
     expect(tesco.totalPence).toBeGreaterThanOrEqual(cheapest.totalPence);
   });
 });
+
+describe('bought items', () => {
+  it('shows an item bought this week as bought, not as already in the pantry', () => {
+    const priceTable = new Map([['onion', { item: { name: 'Onions', category: 'veg' }, prices: [{ chain: 'aldi', chainName: 'Aldi', pence: 90 }] }]]);
+    const list = buildShoppingList({
+      recipes: [{ id: '1', name: 'Soup', ingredients: [{ name: 'Onion', measure: '1' }] }],
+      inventory: [{ name: 'Onions', quantity: 1 }],
+      budgetPence: 1000,
+      priceTable,
+      bought: new Set([list0Key()]),
+    });
+    const line = list.items[0];
+    expect(line.bought).toBe(true);
+    expect(line.have).toBe(false);
+    expect(list.remainingToBuyPence).toBe(0);
+  });
+});
+function list0Key() { return ingredientKey('Onion'); }

@@ -72,7 +72,7 @@ export default function Alerts() {
               run('check', async () => {
                 const r = await api<{ created: number; pushed: number }>('/api/notifications/check', { method: 'POST' });
                 await reload();
-                setMsg({ tone: 'info', text: r.created ? `New alert added${r.pushed ? ' and sent to your devices' : ''}.` : 'Nothing new since this morning’s check.' });
+                setMsg({ tone: 'info', text: r.created ? `${r.created === 1 ? 'One new alert' : `${r.created} new alerts`}${r.pushed ? ', also sent to your devices' : ''}.` : 'Nothing new since this morning’s check.' });
               })
             }
           />

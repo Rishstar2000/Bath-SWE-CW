@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View, Platform } from 'react-native';
+import { Pressable, View, Platform, useWindowDimensions } from 'react-native';
 import { Button, Card, Chip, Empty, Field, Loading, Meter, Notice, Screen, Section, T } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -17,6 +17,7 @@ const focusRing = {} // focus ring comes from global.css :focus-visible;
 // Over-budget bars are beetroot AND carry an "over" label, so colour is never the only cue.
 function HistoryChart({ history, limit }: { history: Budget['history']; limit: number }) {
   const [sel, setSel] = useState(history.length - 1);
+  const wideLabels = useWindowDimensions().width >= 600;
   const H = 132;
   const max = Math.max(limit * 1.15, ...history.map((h) => h.spentPence), 1);
   const y = (v: number) => (v / max) * H;
@@ -62,7 +63,7 @@ function HistoryChart({ history, limit }: { history: Budget['history']; limit: n
       <View style={{ flexDirection: 'row', gap: 2, marginTop: 6 }}>
         {history.map((h, i) => (
           <T key={h.weekStart} v="tiny" color={i === sel ? colors.ink : colors.inkSoft} style={{ flex: 1, textAlign: 'center' }}>
-            {i === history.length - 1 ? 'Now' : shortDate(h.weekStart).split(' ')[0]}
+            {i === history.length - 1 ? 'Now' : wideLabels ? shortDate(h.weekStart) : shortDate(h.weekStart).split(' ')[0]}
           </T>
         ))}
       </View>

@@ -3,7 +3,7 @@ import { many, one, query } from '../db/index.js';
 import { addDays, today, weekStart } from '../lib/dates.js';
 import { safetyFilter } from '../services/food/allergens.js';
 import { CATALOGUE, SHELF_LIFE_DAYS, getCatalogueItem } from '../services/food/catalogue.js';
-import { generatePlan } from '../services/food/planner.js';
+import { generatePlan, isMain } from '../services/food/planner.js';
 import { getPrices } from '../services/food/prices.js';
 import { buildShoppingList, ingredientKey } from '../services/food/shoppingList.js';
 import { addSpending, budgetSummary } from './budget.js';
@@ -99,7 +99,17 @@ export async function createPlan(userId, { seed = Date.now() % 100000, keep = []
     [userId, weekStart(), JSON.stringify(data)],
   );
   await query('DELETE FROM shopping_purchases WHERE user_id = $1 AND week_start = $2', [userId, weekStart()]);
-  return data;
+  return syncCost(userId, data);
+}
+
+// The planner's cost is a quick estimate at the cheapest prices. Once the plan is saved,
+// replace it with the shopping list's own total so Today, Plan and List quote one number.
+async function syncCost(userId, data) {
+  const list = await shoppingList(userId);
+  if (!list) return data;
+  const synced = { ...data, estimatedCostPence: list.totalPence, costChain: list.chainName };
+  await query('UPDATE meal_plans SET data = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart(), JSON.stringify(synced)]);
+  return synced;
 }
 
 export async function currentPlan(userId) {
@@ -121,7 +131,7 @@ export async function swapRecipe(userId, recipeId) {
   const others = plan.recipeIds.filter((id) => id !== recipeId);
   const pool = safe.filter((r) => !others.includes(r.id) && r.id !== recipeId);
   const target = safe.find((r) => r.id === recipeId) || (await loadRecipes()).find((r) => r.id === recipeId);
-  const sameCourse = pool.filter((r) => (target?.category === 'Breakfast' ? r.category === 'Breakfast' : r.category !== 'Breakfast'));
+  const sameCourse = pool.filter((r) => (target?.category === 'Breakfast' ? r.category === 'Breakfast' : isMain(r)));
   const single = generatePlan({
     recipes: sameCourse,
     inventory,
@@ -145,7 +155,7 @@ export async function swapRecipe(userId, recipeId) {
   }));
   const updated = { ...plan, days, recipeIds: plan.recipeIds.map((id) => (id === recipeId ? replacement.id : id)) };
   await query('UPDATE meal_plans SET data = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart(), JSON.stringify(updated)]);
-  return updated;
+  return syncCost(userId, updated);
 }
 
 export async function shoppingList(userId, { chain } = {}) {

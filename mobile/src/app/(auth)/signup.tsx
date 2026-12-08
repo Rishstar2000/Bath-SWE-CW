@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TextInput } from 'react-native';
 import { Link, router } from 'expo-router';
 import { AuthShell } from '@/components/authShell';
 import { Button, Field, Notice, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
 import { colors, space } from '@/theme';
 
 export default function Signup() {
@@ -16,6 +17,13 @@ export default function Signup() {
   const [busy, setBusy] = useState(false);
   const emailRef = useRef<any>(null);
   const pwRef = useRef<any>(null);
+  const [preview, setPreview] = useState(false);
+
+  useEffect(() => {
+    api<{ persistent: boolean }>('/api/health')
+      .then((h) => setPreview(!h.persistent))
+      .catch(() => {});
+  }, []);
 
   const submit = async () => {
     setBusy(true);
@@ -41,6 +49,11 @@ export default function Signup() {
           Log in
         </Link>
       </T>
+      {preview ? (
+        <Notice tone="warn" style={{ marginBottom: space.lg }}>
+          This is a preview server. New accounts can disappear when it restarts, so use the demo account for anything you want to keep showing.
+        </Notice>
+      ) : null}
       {error && !Object.keys(fields).length ? (
         <Notice tone="error" style={{ marginBottom: space.lg }}>
           {error}

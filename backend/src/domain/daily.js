@@ -4,7 +4,7 @@ import { today, weekStart } from '../lib/dates.js';
 import { getDiscounts } from '../services/food/prices.js';
 import { getExpiringItems, expiryMessage } from '../services/notifications/expiry.js';
 import { sendNotification } from '../services/notifications/push.js';
-import { ingredientKey } from '../services/food/shoppingList.js';
+import { findInInventory, ingredientKey } from '../services/food/shoppingList.js';
 import { listInventory } from './inventory.js';
 import { currentPlan } from './plan.js';
 import { loadRecipes } from './recipes.js';
@@ -23,7 +23,8 @@ export async function checkUser(userId, on = today()) {
   if (profile?.preferredChain && plan && !plan.stale) {
     const all = await loadRecipes().catch(() => []);
     const keys = new Set(plan.recipeIds.flatMap((id) => all.find((r) => r.id === id)?.ingredients.map((i) => ingredientKey(i.name)) ?? []));
-    const deals = (await getDiscounts(profile.preferredChain)).filter((d) => [...keys].some((k) => d.product && k && dealMatches(d, k)));
+    // Only deals on things the plan needs and the pantry does not already have.
+    const deals = (await getDiscounts(profile.preferredChain)).filter((d) => keys.has(d.itemKey) && !findInInventory(d.itemKey, d.product, inventory));
     if (deals.length) {
       const top = deals.slice(0, 3).map((d) => `${d.product} ${d.discountPct}% off`).join(', ');
       results.push(
@@ -40,9 +41,6 @@ export async function checkUser(userId, on = today()) {
   return results;
 }
 
-function dealMatches(deal, key) {
-  return deal.itemKey === key;
-}
 
 export async function runDailyCheck(on = today()) {
   const users = await many('SELECT id FROM users');

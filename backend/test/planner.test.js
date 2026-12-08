@@ -33,3 +33,13 @@ describe('meal plan generator (D4, D7)', () => {
     expect(new Set(plan.recipeIds).size).toBe(7);
   });
 });
+
+describe('condiments are not meals', () => {
+  it('keeps pickles, jams and sauces out of meal slots but allows "X with Y sauce"', async () => {
+    const { isCondiment } = await import('../src/services/food/planner.js');
+    expect(isCondiment('Red onion pickle')).toBe(true);
+    expect(isCondiment('Muraba-E-Kadu (Pumpkin Jam)')).toBe(true);
+    expect(isCondiment('Prawns with Romesco sauce')).toBe(false);
+    expect(isCondiment('Chicken in Orange Sauce Recipe (Pollo a la Naranja)')).toBe(false);
+  });
+});

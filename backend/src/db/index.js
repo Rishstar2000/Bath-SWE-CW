@@ -48,7 +48,8 @@ async function openPglite(dataDir) {
   await db.waitReady;
   return {
     engine: 'pglite',
-    persistent: Boolean(dataDir),
+    // On serverless hosts the disk is temporary, so data only lives as long as the instance.
+    persistent: Boolean(dataDir) && !process.env.VERCEL,
     query: (text, params) => db.query(text, params),
     exec: (text) => db.exec(text),
     close: () => db.close(),

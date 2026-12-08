@@ -1,0 +1,57 @@
+// Daily scheduled check (Background Worker): expiry alerts two days ahead (D7) and weekly deal alerts.
+import { many } from '../db/index.js';
+import { today, weekStart } from '../lib/dates.js';
+import { getDiscounts } from '../services/food/prices.js';
+import { getExpiringItems, expiryMessage } from '../services/notifications/expiry.js';
+import { sendNotification } from '../services/notifications/push.js';
+import { ingredientKey } from '../services/food/shoppingList.js';
+import { listInventory } from './inventory.js';
+import { currentPlan } from './plan.js';
+import { loadRecipes } from './recipes.js';
+import { getProfile } from './profile.js';
+
+export async function checkUser(userId, on = today()) {
+  const results = [];
+  const inventory = await listInventory(userId);
+  const expiring = getExpiringItems(inventory, on, 2);
+  const msg = expiryMessage(expiring);
+  if (msg) results.push(await sendNotification(userId, { kind: 'expiry', ...msg, dedupeKey: `expiry:${on}`, url: '/pantry' }));
+
+  // Discount alert: deals this week on ingredients in the user's plan, at their usual chain.
+  const profile = await getProfile(userId);
+  const plan = await currentPlan(userId);
+  if (profile?.preferredChain && plan && !plan.stale) {
+    const all = await loadRecipes().catch(() => []);
+    const keys = new Set(plan.recipeIds.flatMap((id) => all.find((r) => r.id === id)?.ingredients.map((i) => ingredientKey(i.name)) ?? []));
+    const deals = (await getDiscounts(profile.preferredChain)).filter((d) => [...keys].some((k) => d.product && k && dealMatches(d, k)));
+    if (deals.length) {
+      const top = deals.slice(0, 3).map((d) => `${d.product} ${d.discountPct}% off`).join(', ');
+      results.push(
+        await sendNotification(userId, {
+          kind: 'deal',
+          title: `${deals.length} deal${deals.length === 1 ? '' : 's'} on your list at ${deals[0].chainName}`,
+          body: top,
+          dedupeKey: `deals:${weekStart(on)}`,
+          url: '/list',
+        }),
+      );
+    }
+  }
+  return results;
+}
+
+function dealMatches(deal, key) {
+  return deal.itemKey === key;
+}
+
+export async function runDailyCheck(on = today()) {
+  const users = await many('SELECT id FROM users');
+  let created = 0;
+  let pushed = 0;
+  for (const u of users) {
+    const res = await checkUser(u.id, on);
+    created += res.filter((r) => r.created).length;
+    pushed += res.reduce((s, r) => s + r.pushed, 0);
+  }
+  return { users: users.length, created, pushed, date: on };
+}

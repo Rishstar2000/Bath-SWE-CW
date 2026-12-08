@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.local
+.vercel
+dist/
+public/
+.expo/
+web-build/
+*.log
+.DS_Store
+coverage/
+pgdata/

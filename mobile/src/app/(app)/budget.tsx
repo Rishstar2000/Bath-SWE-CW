@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View, Platform, useWindowDimensions } from 'react-native';
-import { Button, Card, Chip, Empty, Field, Loading, Meter, Notice, Screen, Section, T } from '@/components/ui';
+import { Button, Card, Chip, Empty, Field, Loading, Meter, Notice, Screen, Section, Segmented, T } from '@/components/ui';
+import { weeklyPence } from '@/components/profileForm';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useAuth } from '@/lib/auth';
@@ -79,6 +80,7 @@ export default function BudgetScreen() {
   const { data, setData, error, loading, refreshing, refresh } = useApi<Budget>('/api/budget');
   const [editing, setEditing] = useState(false);
   const [limit, setLimit] = useState('');
+  const [period, setPeriod] = useState<'week' | 'month'>('week');
   const [amount, setAmount] = useState('');
   const [desc, setDesc] = useState('');
   const [chain, setChain] = useState<string | null>(user?.preferredChain ?? null);
@@ -92,7 +94,7 @@ export default function BudgetScreen() {
     setBusy('limit');
     setErrors({});
     try {
-      const res = await api<Budget>('/api/budget', { method: 'PUT', body: { weeklyLimitPence: Math.round(parseFloat(limit || '0') * 100) } });
+      const res = await api<Budget>('/api/budget', { method: 'PUT', body: { weeklyLimitPence: weeklyPence(limit, period) } });
       setData(res);
       if (user) setUser({ ...user, weeklyBudgetPence: res.weeklyLimitPence });
       setEditing(false);
@@ -163,7 +165,22 @@ export default function BudgetScreen() {
         </View>
         {editing ? (
           <View style={{ marginTop: space.lg }}>
-            <Field label="Weekly budget" prefix="£" value={limit} onChangeText={(v) => setLimit(v.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" inputMode="decimal" error={errors.limit} autoFocus onSubmitEditing={saveLimit} />
+            <View style={{ marginBottom: space.md }}>
+            <Segmented
+              label="Budget period"
+              options={[
+                { key: 'week', label: 'Per week' },
+                { key: 'month', label: 'Per month' },
+              ]}
+              value={period}
+              onChange={setPeriod}
+            />
+            </View>
+            <Field
+              label={period === 'month' ? 'Monthly budget' : 'Weekly budget'}
+              hint={period === 'month' && limit ? `That's ${money(weeklyPence(limit, 'month'))} a week.` : undefined}
+              prefix="£"
+              value={limit} onChangeText={(v) => setLimit(v.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" inputMode="decimal" error={errors.limit} autoFocus onSubmitEditing={saveLimit} />
             <View style={{ flexDirection: 'row', gap: space.sm }}>
               <Button label="Save" small onPress={saveLimit} loading={busy === 'limit'} />
               <Button label="Cancel" kind="quiet" small onPress={() => setEditing(false)} />

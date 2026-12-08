@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { Meal, MealRow, useCooking } from '@/components/meal';
 import { Button, Card, Empty, Loading, Notice, Screen, Section, Sticker, T } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -10,7 +10,6 @@ import { addDaysIso, dayName, money, shortDate, todayIso } from '@/lib/format';
 import { allergenLabel } from '@/lib/meta';
 import { colors, radius, space } from '@/theme';
 
-type Meal = { slot: string; recipeId: string | null; name: string | null; thumb?: string; category?: string; area?: string; leftovers: boolean };
 type Plan = {
   startDate: string;
   days: { date: string; meals: Meal[] }[];
@@ -36,8 +35,10 @@ export default function PlanScreen() {
   const [busy, setBusy] = useState(false);
   const [swapping, setSwapping] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [showSafety, setShowSafety] = useState(false);
   const { width } = useWindowDimensions();
   const wide = width >= 900;
+  const cooking = useCooking((plan) => setData({ plan }));
 
   const generate = async () => {
     setBusy(true);
@@ -88,6 +89,53 @@ export default function PlanScreen() {
   const unverified = plan.safety.reasons.find((r) => r.type === 'unverified');
   const restricted = (user?.allergies.length ?? 0) > 0 || (user?.diet ?? 'none') !== 'none';
 
+  const safetyCard = (
+    <Card>
+      <T v="bodyStrong">
+        {plan.safety.safe} of {plan.safety.checked} recipes are safe for you
+      </T>
+      <View style={{ marginTop: space.sm, gap: 4 }}>
+        {allergyReasons.map((r) => (
+          <T key={`${r.type}${r.detail}`} v="small" color={colors.inkSoft}>
+            {reasonText(r)}
+          </T>
+        ))}
+        {unverified ? (
+          <T v="small" color={colors.inkSoft}>
+            {reasonText(unverified)}, so they were left out too
+          </T>
+        ) : null}
+      </View>
+      <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.md }}>
+        Always check the label on the pack. Recipes and products change.
+      </T>
+    </Card>
+  );
+
+  const pantryCard = plan.usesPantry.length ? (
+    <Card style={{ width: '100%' }}>
+      <T v="bodyStrong">Uses what you have</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: space.sm }}>
+        {plan.usesPantry.map((p) =>
+          p.expiringSoon ? (
+            <Sticker key={p.name} small>
+              {p.name}
+            </Sticker>
+          ) : (
+            <View key={p.name} style={{ backgroundColor: colors.sunk, borderRadius: 3, paddingHorizontal: 6, paddingVertical: 1 }}>
+              <T v="tiny">{p.name}</T>
+            </View>
+          ),
+        )}
+      </View>
+      {plan.usesPantry.some((p) => p.expiringSoon) ? (
+        <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.sm }}>
+          Yellow means it goes off within three days, so it's early in the week.
+        </T>
+      ) : null}
+    </Card>
+  ) : null;
+
   return (
     <Screen
       title="This week"
@@ -109,110 +157,74 @@ export default function PlanScreen() {
         </Notice>
       ) : null}
 
-      <View style={{ flexDirection: wide ? 'row-reverse' : 'column', gap: space.xl, alignItems: 'flex-start' }}>
-        <View style={{ width: wide ? 300 : '100%', gap: space.md }}>
-          {restricted ? (
-            <Card>
-              <T v="bodyStrong">
-                {plan.safety.safe} of {plan.safety.checked} recipes are safe for you
-              </T>
-              <View style={{ marginTop: space.sm, gap: 4 }}>
-                {allergyReasons.map((r) => (
-                  <T key={`${r.type}${r.detail}`} v="small" color={colors.inkSoft}>
-                    {reasonText(r)}
-                  </T>
-                ))}
-                {unverified ? (
-                  <T v="small" color={colors.inkSoft}>
-                    {reasonText(unverified)}, so they were left out too
-                  </T>
-                ) : null}
-              </View>
-              <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.md }}>
-                Always check the label on the pack. Recipes and products change.
-              </T>
-            </Card>
-          ) : null}
-          {plan.usesPantry.length ? (
-            <Card>
-              <T v="bodyStrong">Uses what you have</T>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: space.sm }}>
-                {plan.usesPantry.map((p) =>
-                  p.expiringSoon ? (
-                    <Sticker key={p.name} small>
-                      {p.name}
-                    </Sticker>
-                  ) : (
-                    <View key={p.name} style={{ backgroundColor: colors.sunk, borderRadius: 3, paddingHorizontal: 6, paddingVertical: 1 }}>
-                      <T v="tiny">{p.name}</T>
-                    </View>
-                  ),
-                )}
-              </View>
-              {plan.usesPantry.some((p) => p.expiringSoon) ? (
-                <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.sm }}>
-                  Yellow means it goes off within three days, so it's early in the week.
-                </T>
-              ) : null}
-            </Card>
-          ) : null}
+      {cooking.banner}
+
+      {!wide ? (
+        // Phone: the meals are the point, so lead with them. Safety detail is one tap away.
+        <View style={{ gap: space.md, marginBottom: space.xl }}>
           <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
             <Button label="Shopping list" onPress={() => router.push('/list')} />
-            {!wide ? <Button label="New plan" kind="secondary" onPress={generate} loading={busy} /> : null}
+            <Button label="New plan" kind="secondary" onPress={generate} loading={busy} />
           </View>
+          {restricted ? (
+            <Pressable onPress={() => setShowSafety((x) => !x)} accessibilityRole="button" accessibilityState={{ expanded: showSafety }}>
+              <T v="small" color={colors.inkSoft}>
+                {plan.safety.safe} of {plan.safety.checked} recipes are safe for you.{' '}
+                <T v="smallStrong" color={colors.beet}>
+                  {showSafety ? 'Hide why' : 'Why?'}
+                </T>
+              </T>
+            </Pressable>
+          ) : null}
+          {restricted && showSafety ? safetyCard : null}
         </View>
+      ) : null}
+
+      <View style={{ flexDirection: wide ? 'row-reverse' : 'column', gap: space.xl, alignItems: 'flex-start' }}>
+        {wide ? (
+          <View style={{ width: 300, gap: space.md }}>
+            {restricted ? safetyCard : null}
+            {pantryCard}
+            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+              <Button label="Shopping list" onPress={() => router.push('/list')} />
+            </View>
+          </View>
+        ) : null}
 
         <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%' }}>
           {plan.days.map((d) => {
             const isToday = d.date === today;
             const past = d.date < today;
             return (
-              <View key={d.date} style={{ marginBottom: space.xl, opacity: past ? 0.55 : 1 }}>
+              <View key={d.date} style={{ marginBottom: space.xl }}>
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm, marginBottom: space.sm }}>
-                  <T v="heading">{isToday ? 'Today' : dayName(d.date, true)}</T>
+                  <T v="heading" color={past ? colors.inkSoft : colors.ink}>
+                    {isToday ? 'Today' : dayName(d.date, true)}
+                  </T>
                   <T v="small" color={colors.inkSoft}>
                     {shortDate(d.date)}
                   </T>
                 </View>
                 <View style={{ gap: space.sm }}>
-                  {d.meals.map((m) =>
-                    m.recipeId ? (
-                      <View key={m.slot} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: isToday ? colors.ink : colors.line }}>
-                        <Pressable
-                          onPress={() => router.push(`/recipe/${m.recipeId}`)}
-                          accessibilityRole="link"
-                          accessibilityLabel={`${m.slot}: ${m.name}`}
-                          style={({ hovered }: any) => [{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.sm, borderRadius: radius.lg }, hovered && { backgroundColor: colors.ground }]}>
-                          {m.thumb ? (
-                            <Image source={`${m.thumb}/small`} style={{ width: 56, height: 56, borderRadius: radius.md, opacity: m.leftovers ? 0.6 : 1 }} contentFit="cover" />
-                          ) : null}
-                          <View style={{ flex: 1 }}>
-                            <T v="small" color={colors.inkSoft}>
-                              {m.slot}
-                              {m.leftovers ? ', leftovers' : ''}
-                            </T>
-                            <T v="bodyStrong" numberOfLines={2}>
-                              {m.name}
-                            </T>
-                          </View>
-                        </Pressable>
-                        {!m.leftovers && !past ? (
-                          <Button label="Swap" kind="quiet" small onPress={() => swap(m.recipeId!)} loading={swapping === m.recipeId} disabled={swapping !== null} accessibilityLabel={`Swap ${m.name}`} style={{ marginRight: space.sm }} />
-                        ) : null}
-                      </View>
-                    ) : (
-                      <View key={m.slot} style={{ padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line }}>
-                        <T v="small" color={colors.inkSoft}>
-                          {m.slot}: free. Eat from the pantry.
-                        </T>
-                      </View>
-                    ),
-                  )}
+                  {d.meals.map((m) => (
+                    <MealRow
+                      key={m.slot}
+                      meal={m}
+                      highlight={isToday}
+                      canCook={d.date <= today}
+                      canSwap={d.date >= today}
+                      cooking={cooking.busy === m.recipeId}
+                      swapping={swapping === m.recipeId}
+                      onCook={() => cooking.cook(m.recipeId!)}
+                      onSwap={() => swap(m.recipeId!)}
+                    />
+                  ))}
                 </View>
               </View>
             );
           })}
-          <T v="tiny" color={colors.inkSoft}>
+          {!wide ? pantryCard : null}
+          <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.md }}>
             Planned in {(plan.generationMs / 1000).toFixed(1)} s from recipes on TheMealDB.
           </T>
         </View>

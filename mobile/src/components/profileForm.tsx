@@ -1,10 +1,12 @@
 import { Pressable, Platform, View } from 'react-native';
-import { Chip, Field, Stepper, T } from './ui';
+import { Chip, Field, Segmented, Stepper, T } from './ui';
+import { money } from '@/lib/format';
 import { ALLERGENS, CHAINS, DIETS } from '@/lib/meta';
 import { colors, radius, space } from '@/theme';
 
 export type ProfileDraft = {
   budget: string;
+  budgetPeriod: 'week' | 'month';
   mealsPerDay: number;
   shoppingTripsPerWeek: number;
   cookOnceEatTwice: boolean;
@@ -17,6 +19,7 @@ export type ProfileDraft = {
 export function draftFrom(p: any): ProfileDraft {
   return {
     budget: (p.weeklyBudgetPence / 100).toFixed(2).replace(/\.00$/, ''),
+    budgetPeriod: 'week',
     mealsPerDay: p.mealsPerDay,
     shoppingTripsPerWeek: p.shoppingTripsPerWeek,
     cookOnceEatTwice: p.cookOnceEatTwice,
@@ -27,9 +30,15 @@ export function draftFrom(p: any): ProfileDraft {
   };
 }
 
+// Students are often paid monthly or termly. Scran plans in weeks: 12 months = 52 weeks.
+export function weeklyPence(amount: string, period: 'week' | 'month') {
+  const pence = Math.round(parseFloat(amount || '0') * 100);
+  return period === 'month' ? Math.round((pence * 12) / 52) : pence;
+}
+
 export function draftToBody(d: ProfileDraft) {
   return {
-    weeklyBudgetPence: Math.round(parseFloat(d.budget || '0') * 100),
+    weeklyBudgetPence: weeklyPence(d.budget, d.budgetPeriod),
     mealsPerDay: d.mealsPerDay,
     shoppingTripsPerWeek: d.shoppingTripsPerWeek,
     cookOnceEatTwice: d.cookOnceEatTwice,
@@ -75,14 +84,29 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
 export function WeekFields({ d, set, errors = {} }: { d: ProfileDraft; set: (p: Partial<ProfileDraft>) => void; errors?: Record<string, string> }) {
   return (
     <View>
+      <View style={{ marginBottom: space.md }}>
+      <Segmented
+        label="Budget period"
+        options={[
+          { key: 'week', label: 'Per week' },
+          { key: 'month', label: 'Per month' },
+        ]}
+        value={d.budgetPeriod}
+        onChange={(k) => set({ budgetPeriod: k })}
+      />
+      </View>
       <Field
-        label="Weekly food budget"
+        label={d.budgetPeriod === 'month' ? 'Monthly food budget' : 'Weekly food budget'}
         prefix="£"
         value={d.budget}
         onChangeText={(v) => set({ budget: v.replace(/[^0-9.]/g, '') })}
         keyboardType="decimal-pad"
         inputMode="decimal"
-        hint="What you can spend on food each week, Monday to Sunday."
+        hint={
+          d.budgetPeriod === 'month' && d.budget
+            ? `That's ${money(weeklyPence(d.budget, 'month'))} a week. Scran plans week by week, Monday to Sunday.`
+            : 'What you can spend on food each week, Monday to Sunday.'
+        }
         error={errors.weeklyBudgetPence}
       />
       <Row label="Meals you cook a day" help={d.mealsPerDay === 1 ? 'Dinner' : d.mealsPerDay === 2 ? 'Lunch and dinner' : 'Breakfast, lunch and dinner'}>

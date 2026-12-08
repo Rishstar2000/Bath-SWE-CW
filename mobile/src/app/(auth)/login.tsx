@@ -46,7 +46,7 @@ export default function Login() {
       <T v="title">Log in</T>
       <T v="body" color={colors.inkSoft} style={{ marginTop: space.xs, marginBottom: space.xl }}>
         New here?{' '}
-        <Link href="/signup" style={{ color: colors.beet, fontFamily: 'BricolageGrotesque_600SemiBold' }}>
+        <Link href="/signup" style={{ color: colors.beet, fontFamily: 'AtkinsonHyperlegibleNext_700Bold' }}>
           Create an account
         </Link>
       </T>

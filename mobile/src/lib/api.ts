@@ -18,10 +18,12 @@ export function setUnauthorisedHandler(fn: () => void) {
 export class ApiError extends Error {
   status: number;
   fields?: Record<string, string>;
-  constructor(status: number, message: string, fields?: Record<string, string>) {
+  code?: string;
+  constructor(status: number, message: string, fields?: Record<string, string>, code?: string) {
     super(message);
     this.status = status;
     this.fields = fields;
+    this.code = code;
   }
 }
 
@@ -59,7 +61,8 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && token) onUnauthorised?.();
-    throw new ApiError(res.status, json.error ?? 'Something went wrong', json.fields);
+    const err = typeof json.error === 'string' ? { message: json.error, fields: json.fields } : json.error ?? {};
+    throw new ApiError(res.status, err.message ?? 'Something went wrong', err.fields, err.code);
   }
   if (cacheKey && path === path.split('?')[0]) storage.set(`scran.cache.${cacheKey}`, JSON.stringify(json)).catch(() => {});
   return json;

@@ -6,10 +6,10 @@ import { z } from 'zod';
 import { many, one, query, getDb } from '../db/index.js';
 import { requireAuth, signToken } from '../lib/auth.js';
 import { addDays, isIsoDate, today } from '../lib/dates.js';
-import { HttpError, parse } from '../lib/http.js';
+import { HttpError, errorBody, parse } from '../lib/http.js';
 import { dbCache } from '../lib/cache.js';
 import { ALLERGENS, ALLERGEN_KEYS, DIETS, DIET_KEYS } from '../services/food/allergens.js';
-import { CHAINS, SAMPLE_DATASET, matchCatalogue } from '../services/food/catalogue.js';
+import { CHAINS, SAMPLE_DATASET, SHELF_LIFE_DAYS, matchCatalogue } from '../services/food/catalogue.js';
 import { getDiscounts, getPrices } from '../services/food/prices.js';
 import { searchProducts } from '../services/food/openFoodFacts.js';
 import { findNearbyStores } from '../services/location/stores.js';
@@ -19,12 +19,17 @@ import { pushConfigured, sendNotification } from '../services/notifications/push
 import { addSpending, budgetSummary, deleteSpending } from '../domain/budget.js';
 import { listInventory, rowToItem } from '../domain/inventory.js';
 import { getProfile, saveHealth } from '../domain/profile.js';
-import { createPlan, currentPlan, markBought, shoppingList, swapRecipe } from '../domain/plan.js';
+import { createPlan, currentPlan, markBought, markCooked, shoppingList, swapRecipe, unmarkCooked } from '../domain/plan.js';
 import { getRecipe, loadRecipes, makeLookup } from '../domain/recipes.js';
 import { recipeAllergens } from '../services/food/allergens.js';
 import { checkUser, runDailyCheck } from '../domain/daily.js';
+import { contract, contractBudget, contractDashboardFields, contractRenames } from './contract.js';
 
 export const api = Router();
+
+// The team contract's renamed paths, then its reshaped endpoints (see routes/contract.js).
+api.use(contractRenames);
+api.use(contract);
 
 const h = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -39,7 +44,7 @@ api.get('/meta', (_req, res) => {
 });
 
 // ---------- Auth ----------
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many attempts. Wait 15 minutes and try again.' } });
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, message: errorBody(429, 'Too many attempts. Wait 15 minutes and try again.') });
 
 const signupSchema = z.object({
   name: z.string().trim().min(1, 'Enter your name').max(80),
@@ -158,6 +163,24 @@ api.post('/inventory', requireAuth, h(async (req, res) => {
   res.status(201).json({ item: withStatus(rowToItem(row)) });
 }));
 
+// Several items at once (onboarding's "what's in your kitchen"). Missing use-by dates are
+// estimated from the catalogue's typical shelf life, so a quick tap still drives expiry alerts.
+api.post('/inventory/batch', requireAuth, h(async (req, res) => {
+  const { items } = parse(z.object({ items: z.array(itemSchema).min(1).max(60) }), req.body);
+  const out = [];
+  for (const b of items) {
+    const cat = b.category === 'other' ? (matchCatalogue(b.name)?.category ?? 'other') : b.category;
+    const days = SHELF_LIFE_DAYS[cat];
+    const expiry = b.expiryDate !== undefined ? b.expiryDate : days ? addDays(today(), days) : null;
+    const row = await one(
+      'INSERT INTO inventory_items (user_id, name, quantity, unit, category, expiry_date) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
+      [req.userId, b.name, b.quantity, b.unit, cat, expiry],
+    );
+    out.push(withStatus(rowToItem(row)));
+  }
+  res.status(201).json({ items: out });
+}));
+
 api.patch('/inventory/:id', requireAuth, h(async (req, res) => {
   const b = parse(itemSchema.partial(), req.body);
   const cur = await one('SELECT * FROM inventory_items WHERE id = $1 AND user_id = $2', [req.params.id, req.userId]);
@@ -253,6 +276,13 @@ api.post('/plan/swap', requireAuth, h(async (req, res) => {
   const plan = await swapRecipe(req.userId, recipeId);
   if (!plan) throw new HttpError(404, 'Make a plan first');
   res.json({ plan });
+}));
+
+api.post('/plan/cooked', requireAuth, h(async (req, res) => {
+  const { recipeId, undo } = parse(z.object({ recipeId: z.string().min(1), undo: z.boolean().optional() }), req.body);
+  const result = undo ? await unmarkCooked(req.userId, recipeId) : await markCooked(req.userId, recipeId);
+  if (!result) throw new HttpError(404, 'Make a plan first');
+  res.json(result);
 }));
 
 api.get('/shopping-list', requireAuth, h(async (req, res) => {
@@ -362,10 +392,14 @@ api.get('/dashboard', requireAuth, h(async (req, res) => {
   const t = today();
   const expiringThisWeek = getExpiringItems(inventory, t, 7);
   const todays = plan && !plan.stale ? plan.days.find((d) => d.date === t) ?? null : null;
+  // What's left to buy, so Today can point at the next step of the week.
+  const list = plan && !plan.stale ? await shoppingList(req.userId) : null;
+  const toBuy = list ? list.items.filter((i) => !i.have && !i.bought) : [];
   res.json({
+    shopping: list ? { toBuy: toBuy.length, remainingPence: list.remainingToBuyPence, chainName: list.chainName } : null,
     name: profile.name,
     today: t,
-    budget: { weeklyLimitPence: budget.weeklyLimitPence, spentPence: budget.spentPence, remainingPence: budget.remainingPence, weekStart: budget.weekStart, weekEnd: budget.weekEnd, history: budget.history },
+    budget: { ...contractBudget(budget), weeklyLimitPence: budget.weeklyLimitPence, spentPence: budget.spentPence, remainingPence: budget.remainingPence, weekStart: budget.weekStart, weekEnd: budget.weekEnd, history: budget.history },
     expiringThisWeek,
     pantryCount: inventory.length,
     todayMeals: todays?.meals ?? [],
@@ -374,6 +408,8 @@ api.get('/dashboard', requireAuth, h(async (req, res) => {
     unreadNotifications: unread?.n ?? 0,
     preferredChain: profile.preferredChain,
     weekEndsOn: addDays(budget.weekStart, 6),
+    // Contract fields: budget.amountPence/period/startDate and expiringItems (2 days, D7).
+    ...contractDashboardFields(budget, inventory, t),
   });
 }));
 

@@ -16,24 +16,29 @@ export const colors = {
   focus: '#1D5FD0',
 };
 
+// Two faces, both chosen for the job (see DESIGN.md):
+// Atkinson Hyperlegible Next for reading: drawn by the Braille Institute so 1/l/I and 0/O never
+// blur, which matters on use-by dates, prices and allergen lists.
+// Barlow Semi Condensed for headings and big numbers: the narrow, bold voice of a shelf-edge label.
 export const font = {
-  regular: 'BricolageGrotesque_400Regular',
-  medium: 'BricolageGrotesque_500Medium',
-  semibold: 'BricolageGrotesque_600SemiBold',
-  bold: 'BricolageGrotesque_700Bold',
-  heavy: 'BricolageGrotesque_800ExtraBold',
+  regular: 'AtkinsonHyperlegibleNext_400Regular',
+  medium: 'AtkinsonHyperlegibleNext_500Medium',
+  semibold: 'AtkinsonHyperlegibleNext_600SemiBold',
+  bold: 'AtkinsonHyperlegibleNext_700Bold',
+  label: 'BarlowSemiCondensed_600SemiBold',
+  heavy: 'BarlowSemiCondensed_700Bold',
 };
 
 // Type scale (px). Big steps so hierarchy reads at a glance.
 export const type = {
-  display: { fontFamily: font.heavy, fontSize: 40, lineHeight: 42, letterSpacing: -1.2 },
-  title: { fontFamily: font.bold, fontSize: 28, lineHeight: 32, letterSpacing: -0.6 },
-  heading: { fontFamily: font.bold, fontSize: 19, lineHeight: 24, letterSpacing: -0.2 },
-  body: { fontFamily: font.regular, fontSize: 16, lineHeight: 23 },
-  bodyStrong: { fontFamily: font.semibold, fontSize: 16, lineHeight: 23 },
-  small: { fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
-  smallStrong: { fontFamily: font.semibold, fontSize: 14, lineHeight: 19 },
-  tiny: { fontFamily: font.medium, fontSize: 12, lineHeight: 16 },
+  display: { fontFamily: font.heavy, fontSize: 46, lineHeight: 46, letterSpacing: -0.6 },
+  title: { fontFamily: font.heavy, fontSize: 32, lineHeight: 34, letterSpacing: -0.3 },
+  heading: { fontFamily: font.label, fontSize: 22, lineHeight: 26, letterSpacing: -0.1 },
+  body: { fontFamily: font.regular, fontSize: 16, lineHeight: 24 },
+  bodyStrong: { fontFamily: font.bold, fontSize: 16, lineHeight: 24 },
+  small: { fontFamily: font.regular, fontSize: 14, lineHeight: 20 },
+  smallStrong: { fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
+  tiny: { fontFamily: font.semibold, fontSize: 12, lineHeight: 16 },
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 36, huge: 56 };

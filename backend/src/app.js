@@ -2,7 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { errorHandler } from './lib/http.js';
+import { errorBody, errorHandler } from './lib/http.js';
 import { api } from './routes/index.js';
 import { rapidApiAdapter, setPriceAdapter } from './services/food/prices.js';
 import { dbCache } from './lib/cache.js';
@@ -22,7 +22,7 @@ export function createApp() {
   // Per-client limit on the whole API (DoS control, 4.5).
   app.use('/api', rateLimit({ windowMs: 60 * 1000, limit: 300, standardHeaders: 'draft-8', legacyHeaders: false }));
   app.use('/api', api);
-  app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
+  app.use('/api', (_req, res) => res.status(404).json(errorBody(404, 'Not found')));
   app.use(errorHandler);
   return app;
 }

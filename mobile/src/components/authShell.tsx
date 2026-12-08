@@ -24,7 +24,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
             Scran
           </T>
           <View style={{ marginTop: wide ? 0 : space.lg, maxWidth: 420 }}>
-            <T v={wide ? 'heading' : 'body'} color="#E6E8E3" style={wide ? { fontSize: 24, lineHeight: 31, fontFamily: 'BricolageGrotesque_500Medium' } : undefined}>
+            <T v={wide ? 'heading' : 'body'} color="#E6E8E3" style={wide ? { fontSize: 24, lineHeight: 31, fontFamily: 'AtkinsonHyperlegibleNext_500Medium' } : undefined}>
               A week of meals that fits your budget, uses what's in the fridge first and never includes what you're allergic to.
             </T>
             {wide ? (

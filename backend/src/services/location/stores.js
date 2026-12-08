@@ -4,7 +4,12 @@
 import { chainFromBrand, chainByKey } from '../food/catalogue.js';
 
 const UA = 'Scran/1.0 (University of Bath CM22007 student project)';
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+// Public Overpass mirrors. Busy ones fail fast (502, or 200 with an HTML error), so ask them all.
+const OVERPASS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
 
 export function distanceMetres(a, b) {
   const R = 6371000;
@@ -30,38 +35,36 @@ function toStore(raw) {
 
 async function overpass(lat, lng, radius, fetchImpl) {
   const q = `[out:json][timeout:12];nwr["shop"~"^(supermarket|convenience)$"]["name"](around:${radius},${lat},${lng});out center 60;`;
-  let lastErr;
-  for (const url of OVERPASS) {
-    try {
-      const res = await fetchImpl(url, {
-        method: 'POST',
-        headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: `data=${encodeURIComponent(q)}`,
-        signal: AbortSignal.timeout(9000),
-      });
-      if (!res.ok) throw new Error(`Overpass ${res.status}`);
-      const json = await res.json();
-      return json.elements
-        .map((e) => {
-          const t = e.tags || {};
-          const isConvenience = t.shop === 'convenience';
-          const chain = chainFromBrand(t.brand || t.name);
-          if (isConvenience && !chain) return null; // independent corner shops have no price data
-          return toStore({
-            id: `osm-${e.type}-${e.id}`,
-            name: t.name,
-            brand: t.brand,
-            lat: e.lat ?? e.center?.lat,
-            lng: e.lon ?? e.center?.lon,
-            address: [t['addr:housenumber'], t['addr:street'], t['addr:postcode']].filter(Boolean).join(' ') || null,
-          });
-        })
-        .filter((s) => s && Number.isFinite(s.lat));
-    } catch (err) {
-      lastErr = err;
-    }
-  }
-  throw lastErr;
+  // Ask every mirror at once and take the first good answer: the main server often hangs.
+  const one = async (url) => {
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `data=${encodeURIComponent(q)}`,
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw new Error(`Overpass ${res.status}`);
+    const json = await res.json(); // a 200 with an HTML error page throws here, which is what we want
+    return json.elements
+      .map((e) => {
+        const t = e.tags || {};
+        const isConvenience = t.shop === 'convenience';
+        const chain = chainFromBrand(t.brand || t.name);
+        if (isConvenience && !chain) return null; // independent corner shops have no price data
+        return toStore({
+          id: `osm-${e.type}-${e.id}`,
+          name: t.name,
+          brand: t.brand,
+          lat: e.lat ?? e.center?.lat,
+          lng: e.lon ?? e.center?.lon,
+          address: [t['addr:housenumber'], t['addr:street'], t['addr:postcode']].filter(Boolean).join(' ') || null,
+        });
+      })
+      .filter((s) => s && Number.isFinite(s.lat));
+  };
+  return Promise.any(OVERPASS.map(one)).catch((e) => {
+    throw e.errors?.[0] ?? e;
+  });
 }
 
 async function nominatim(lat, lng, radius, fetchImpl) {
@@ -99,14 +102,30 @@ export async function findNearbyStores(lat, lng, { radius = 2500, fetchImpl = fe
   let stores = hit?.stores ?? null;
   let source = hit?.source ?? 'OpenStreetMap';
   if (!stores) {
-    try {
-      stores = await overpass(rLat, rLng, radius + 800, fetchImpl);
+    // Overpass gives the fullest shop list but its servers are often slow or full.
+    // Ask Overpass and Nominatim together: use Overpass if it answers within 3 s,
+    // otherwise Nominatim now, and cache Overpass's answer for next time when it arrives.
+    const op = overpass(rLat, rLng, radius + 800, fetchImpl).then((list) => {
+      if (cache && list.length) cache.set(key, { stores: list, source: 'OpenStreetMap (Overpass)' }).catch(() => {});
+      return list;
+    });
+    op.catch(() => {});
+    const nm = nominatim(rLat, rLng, radius + 800, fetchImpl);
+    nm.catch(() => {});
+    const quick = await Promise.race([op.then((list) => ({ list })), new Promise((r) => setTimeout(() => r(null), 3000))]).catch(() => null);
+    if (quick?.list?.length) {
+      stores = quick.list;
       source = 'OpenStreetMap (Overpass)';
-    } catch {
-      stores = await nominatim(rLat, rLng, radius + 800, fetchImpl);
-      source = 'OpenStreetMap (Nominatim)';
+    } else {
+      try {
+        stores = await nm;
+        source = 'OpenStreetMap (Nominatim)';
+      } catch (err) {
+        stores = await op; // last chance: wait for Overpass after all
+        source = 'OpenStreetMap (Overpass)';
+      }
+      if (cache && stores.length) await cache.set(key, { stores, source });
     }
-    if (cache && stores.length) await cache.set(key, { stores, source });
   }
   const origin = { lat, lng };
   const withDistance = stores

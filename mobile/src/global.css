@@ -8,7 +8,7 @@
 input:focus-visible { outline: none; }
 html, body { background: #F3F4F1; }
 ::selection { background: #FFD23F; color: #1C201E; }
-.leaflet-container { font-family: BricolageGrotesque_400Regular, system-ui, sans-serif; }
+.leaflet-container { font-family: AtkinsonHyperlegibleNext_400Regular, system-ui, sans-serif; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 .scran-tiles { filter: grayscale(1) contrast(0.92) brightness(1.04); }
 .leaflet-control-attribution { font-size: 11px; }

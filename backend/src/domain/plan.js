@@ -1,11 +1,12 @@
 // Plan & basket (D4): Safety Filter -> Planner -> Shopping list, all priced through the adapter.
 import { many, one, query } from '../db/index.js';
+import { HttpError } from '../lib/http.js';
 import { addDays, today, weekStart } from '../lib/dates.js';
 import { safetyFilter } from '../services/food/allergens.js';
-import { CATALOGUE, SHELF_LIFE_DAYS, getCatalogueItem } from '../services/food/catalogue.js';
+import { CATALOGUE, SHELF_LIFE_DAYS, getCatalogueItem, isFreeIngredient } from '../services/food/catalogue.js';
 import { generatePlan, isMain } from '../services/food/planner.js';
 import { getPrices } from '../services/food/prices.js';
-import { buildShoppingList, ingredientKey } from '../services/food/shoppingList.js';
+import { buildShoppingList, findInInventory, ingredientKey } from '../services/food/shoppingList.js';
 import { addSpending, budgetSummary } from './budget.js';
 import { listInventory } from './inventory.js';
 import { getProfile } from './profile.js';
@@ -208,4 +209,59 @@ export async function markBought(userId, { itemKeys, chain }) {
     });
   }
   return shoppingList(userId, { chain: list.chain });
+}
+
+// "Cooked it": the meal leaves the plan's to-do and its fresh ingredients leave the pantry,
+// so next week's plan does not count food that has been eaten. Staples (rice, oil, spices,
+// tins, dairy, eggs) are kept: one meal rarely finishes them, and "Used it up" is one tap.
+const USED_UP_BY_ONE_MEAL = new Set(['produce', 'herbs', 'meat', 'fish', 'bakery']);
+
+export async function markCooked(userId, recipeId) {
+  const plan = await currentPlan(userId);
+  if (!plan || plan.stale) return null;
+  if (!plan.recipeIds.includes(recipeId)) throw new HttpError(404, 'That meal is not in this week’s plan');
+  const recipe = (await loadRecipes()).find((r) => r.id === recipeId);
+  const inventory = await listInventory(userId);
+  const removed = [];
+  const kept = [];
+  for (const ing of recipe?.ingredients ?? []) {
+    if (isFreeIngredient(ing.name)) continue;
+    const have = findInInventory(ingredientKey(ing.name), ing.name, inventory.filter((i) => !removed.some((r) => r.id === i.id)));
+    if (!have) continue;
+    const category = have.category || getCatalogueItem(ingredientKey(ing.name))?.category;
+    if (USED_UP_BY_ONE_MEAL.has(category)) removed.push(have);
+    else if (!kept.includes(have.name)) kept.push(have.name);
+  }
+  if (removed.length) await query('DELETE FROM inventory_items WHERE user_id = $1 AND id = ANY($2::uuid[])', [userId, removed.map((r) => r.id)]);
+  const days = plan.days.map((d) => ({
+    ...d,
+    meals: d.meals.map((m) => (m.recipeId === recipeId && !m.leftovers ? { ...m, cooked: true, removedItems: removed } : m)),
+  }));
+  const updated = { ...plan, days };
+  await query('UPDATE meal_plans SET data = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart(), JSON.stringify(updated)]);
+  return { plan: updated, usedUp: removed.map((r) => r.name), kept };
+}
+
+// Undo "Cooked it": put back exactly what it took out.
+export async function unmarkCooked(userId, recipeId) {
+  const plan = await currentPlan(userId);
+  if (!plan || plan.stale) return null;
+  const restore = plan.days.flatMap((d) => d.meals).find((m) => m.recipeId === recipeId && m.cooked)?.removedItems ?? [];
+  for (const i of restore) {
+    await query(
+      'INSERT INTO inventory_items (id, user_id, name, quantity, unit, category, expiry_date) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING',
+      [i.id, userId, i.name, i.quantity, i.unit || 'item', i.category || 'other', i.expiryDate],
+    );
+  }
+  const days = plan.days.map((d) => ({
+    ...d,
+    meals: d.meals.map((m) => {
+      if (m.recipeId !== recipeId || !m.cooked) return m;
+      const { cooked, removedItems, ...rest } = m;
+      return rest;
+    }),
+  }));
+  const updated = { ...plan, days };
+  await query('UPDATE meal_plans SET data = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart(), JSON.stringify(updated)]);
+  return { plan: updated, restored: restore.map((r) => r.name) };
 }

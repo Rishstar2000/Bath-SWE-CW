@@ -27,7 +27,7 @@ describe('auth', () => {
   it('rejects a short password with a field message', async () => {
     const res = await request(app).post('/api/auth/signup').send({ name: 'B', email: 'b@example.com', password: 'short' });
     expect(res.status).toBe(400);
-    expect(res.body.fields.password).toMatch(/8 characters/);
+    expect(res.body.error.fields.password).toMatch(/8 characters/);
   });
   it('logs in with the right password only', async () => {
     expect((await request(app).post('/api/auth/login').send({ email: 'alex@example.com', password: 'wrong-password' })).status).toBe(401);

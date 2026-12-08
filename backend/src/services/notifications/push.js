@@ -24,12 +24,24 @@ export async function sendNotification(userId, { kind, title, body, dedupeKey = 
     [userId, kind, title, body, dedupeKey],
   );
   if (inserted.rows.length === 0) return { created: false, pushed: 0 };
-  if (!configure()) return { created: true, pushed: 0 };
   const subs = await many('SELECT endpoint, keys FROM push_subscriptions WHERE user_id = $1', [userId]);
+  const webOk = configure();
   let pushed = 0;
   await Promise.all(
     subs.map(async (s) => {
       try {
+        if (s.keys?.type === 'expo') {
+          // Native app: Expo's push service needs no key for this.
+          const r = await fetch('https://exp.host/--/api/v2/push/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ to: s.endpoint, title, body, data: { url } }),
+            signal: AbortSignal.timeout(8000),
+          });
+          if (r.ok) pushed += 1;
+          return;
+        }
+        if (!webOk) return;
         await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify({ title, body, url }), { TTL: 86400 });
         pushed += 1;
       } catch (err) {

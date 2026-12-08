@@ -1,7 +1,9 @@
 import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
-import { Card, LinkText, Loading, Notice, Screen, Section, T } from '@/components/ui';
+import { Button, Card, LinkText, Loading, Notice, Screen, Section, T } from '@/components/ui';
+import { useCooking } from '@/components/meal';
+import { dayName, todayIso } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
 import { allergenLabel } from '@/lib/meta';
 import { colors, radius, space } from '@/theme';
@@ -22,6 +24,8 @@ type Recipe = {
 export default function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, loading } = useApi<{ recipe: Recipe }>(`/api/recipes/${id}`);
+  const plan = useApi<{ plan: any }>('/api/plan');
+  const cooking = useCooking((p) => plan.setData({ plan: p }));
   const { width } = useWindowDimensions();
   const wide = width >= 900;
   if (loading) return <Screen back><Loading /></Screen>;
@@ -33,6 +37,11 @@ export default function RecipeScreen() {
     .map((s) => s.replace(/^(step\s*)?\d+[.):]?\s*/i, '').trim())
     .filter((s) => s.length > 2);
   const mealDbId = r.id.replace('mealdb-', '');
+  // Where this recipe sits in this week's plan, if it does.
+  const today = todayIso();
+  const slot = (plan.data?.plan?.days ?? [])
+    .flatMap((d: any) => d.meals.map((m: any) => ({ ...m, date: d.date })))
+    .find((m: any) => m.recipeId === r.id && !m.leftovers);
 
   return (
     <Screen back wide>
@@ -45,6 +54,21 @@ export default function RecipeScreen() {
           <T v="body" color={colors.inkSoft} style={{ marginTop: space.xs }}>
             {[r.area, r.category].filter(Boolean).join(' ').trim() || 'Recipe'}
           </T>
+          {slot ? (
+            <View style={{ marginTop: space.lg, gap: space.sm }}>
+              <T v="small" color={colors.inkSoft}>
+                In your plan: {slot.date === today ? 'today' : dayName(slot.date, true)}, {slot.slot.toLowerCase()}.
+              </T>
+              {cooking.banner}
+              {slot.cooked ? (
+                <T v="smallStrong">✓ Cooked</T>
+              ) : slot.date <= today ? (
+                <View style={{ alignItems: 'flex-start' }}>
+                  <Button label="I cooked this" kind="secondary" onPress={() => cooking.cook(r.id)} loading={cooking.busy === r.id} />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
           {flagged.length ? (
             <Notice tone="error" style={{ marginTop: space.lg }}>
               {`Contains ${flagged.map((f) => f.name).join(', ')}, which ${flagged.length === 1 ? 'has' : 'have'} something on your allergy list. Scran keeps this out of your plan.`}

@@ -7,12 +7,16 @@ import { addDays, today, weekStart } from '../lib/dates.js';
 export const DEMO_EMAIL = 'demo@scran.app';
 export const DEMO_PASSWORD = process.env.DEMO_PASSWORD || 'scran-demo-2026';
 
+export const DEMO_USER_ID = '5c7a0000-0000-4000-8000-000000000001';
+
 export async function seedDemo(db) {
   const { rows } = await db.query('SELECT count(*)::int AS n FROM users');
   if (rows[0].n > 0) return false;
   const t = today();
   const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
-  const { rows: u } = await db.query('INSERT INTO users (email, password_hash, name) VALUES ($1,$2,$3) RETURNING id', [DEMO_EMAIL, hash, 'Sam']);
+  // Fixed id: on serverless previews each instance seeds its own copy, and a demo login
+  // issued by one instance must still be valid on the next.
+  const { rows: u } = await db.query('INSERT INTO users (id, email, password_hash, name) VALUES ($1,$2,$3,$4) RETURNING id', [DEMO_USER_ID, DEMO_EMAIL, hash, 'Sam']);
   const id = u[0].id;
   await db.query('INSERT INTO profiles (user_id, weekly_budget_pence, shopping_trips_per_week, meals_per_day, preferred_chain, cook_once_eat_twice) VALUES ($1, 3500, 1, 2, $2, true)', [id, 'aldi']);
   await db.query('INSERT INTO health_profiles (user_id, data_enc, consent_at) VALUES ($1, $2, now())', [id, encryptJson({ diet: 'none', allergies: ['peanuts', 'nuts'] })]);

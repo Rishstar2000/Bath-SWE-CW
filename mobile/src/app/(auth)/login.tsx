@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { AuthShell } from '@/components/authShell';
@@ -16,6 +16,14 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<'form' | 'demo' | null>(null);
+  const [slow, setSlow] = useState(false);
+
+  // The first request after a quiet spell wakes the server, which can take ten seconds.
+  useEffect(() => {
+    if (!busy) return setSlow(false);
+    const t = setTimeout(() => setSlow(true), 3500);
+    return () => clearTimeout(t);
+  }, [busy]);
   const pw = useRef<any>(null);
 
   const submit = async (creds = { email, password }, which: 'form' | 'demo' = 'form') => {
@@ -79,6 +87,13 @@ export default function Login() {
         <Divider style={{ flex: 1 }} />
       </View>
       <Button label="Try the demo account" kind="secondary" onPress={() => submit(DEMO, 'demo')} loading={busy === 'demo'} disabled={busy !== null} />
+      {slow ? (
+        <View accessibilityLiveRegion="polite" style={{ marginTop: space.md }}>
+          <T v="small" color={colors.inkSoft}>
+            Waking the server up. The first log-in after a quiet spell takes about ten seconds.
+          </T>
+        </View>
+      ) : null}
       <T v="small" color={colors.inkSoft} style={{ marginTop: space.md }}>
         Sam's account comes with a stocked fridge, a peanut and tree nut allergy and eight weeks of spending.
       </T>

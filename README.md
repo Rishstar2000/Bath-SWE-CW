@@ -14,7 +14,7 @@ Meal planning for students on a budget. Scran plans a week of meals around what'
 | Recipe | Ingredients, allergens found, method, estimated nutrition per serving, "Liked it" / "Not for me" (disliked recipes are never planned again, liked ones come up more) | D1 |
 | Nutrition | Daily targets for calories, protein and fibre (UK reference intakes by default), the week's plan against them, what you actually cooked, and a week-by-week table | FR-1.1, FR-1.2 |
 | List | Everything to buy, priced at each chain, with source, date and an estimate label. Tick items to add them to the pantry and the budget. "Compare shop trips": one shop against a split between two nearby, with walking or bus fares counted and ranked by what you care about most, plus a multi-stop route. Flags things a flatmate already bought and items out of stock online | D2, D6, FR-4.2, FR-5.1 |
-| Pantry | Add food (with Open Food Facts lookup and the price paid), scan a barcode (camera or typed), scan a receipt (photo read on the phone, or pasted text) into a checklist that also logs the spend. Sort by use-by date or A to Z. Share items with your household | D7, FR-3.1, FR-3.2 |
+| Pantry | Add food (with Open Food Facts lookup and the price paid), scan a barcode (camera, a photo, or typed; works on iPhone too), scan a receipt (photo read on the phone, or pasted text) into a checklist that also logs the spend. The receipt reader copes with common OCR misreads and won't log a total the receipt doesn't back up. Sort by use-by date or A to Z. Share items with your household | D7, FR-3.1, FR-3.2 |
 | Shops | Nearby supermarkets from OpenStreetMap, what your list costs at each, walking or cycling route | |
 | Budget | Weekly limit, spending, 8-week history | |
 | Alerts | Web push two days before food goes off, with recipes that use it up, plus deals on your list at your usual shop. Optional "deals near you" when you're within 400 m of a shop with an offer on your list (location is never stored) | D7, FR-3.3, FR-4.4 |
@@ -38,10 +38,10 @@ npm test                                 # backend tests (vitest + supertest), o
 npm run coverage --prefix backend        # the same with coverage; fails under 90% of lines (NFR-6)
 ```
 
-Browser tests (Playwright) for the plan-in-10-seconds (D4) and offline (D5) drivers live in `ui-tests/`:
+Browser tests (Playwright) live in `ui-tests/`: plan in under 10 seconds (D4), offline (D5), barcode and receipt photos, the iPhone install steps and startup speed, on an Android phone (Chromium) and an iPhone (WebKit):
 
 ```bash
-cd ui-tests && npm install && npx playwright install chromium
+cd ui-tests && npm install && npx playwright install chromium webkit
 npx playwright test                                   # against the live site
 BASE_URL=http://localhost:4000 npx playwright test    # against a local build (see CI)
 ```
@@ -131,6 +131,8 @@ Run `npm run e2e -- https://scran-two.vercel.app` to walk a throwaway account th
 - Coverage is measured with Vitest's V8 provider rather than Coverage.py (the backend is JavaScript). The 90% target in NFR-6 is enforced on lines.
 - Nutrition is an estimate from a per-100 g table of typical UK values for the 134 catalogue ingredients. TheMealDB doesn't give servings, so they come from the recipe's weight (about 350 g a portion, 2 to 10 servings).
 - Shop trips use straight-line distance plus a third for streets, 4.8 km/h walking, 15 minutes in each shop and a £2 bus fare per journey. A two-shop split is only called cheaper if it still is after travel (AT-02C).
-- Receipt photos are read on the phone with Tesseract.js, loaded from jsDelivr the first time it is used. Only the text reaches the server.
+- Scanning works in every browser. Barcodes use the browser's own reader where it has one and ZXing compiled to WebAssembly elsewhere (iPhone Safari, Firefox, Chrome on Windows). Receipts are read on the phone with Tesseract.js and the 3 MB English model. Both readers are served by Scran itself from `/vendor/<package>-<version>/` (copied by `scripts/vendor-assets.mjs` at build time), load only when someone scans, and are then kept by the service worker for offline use. Only the text reaches the server. The app's own startup bundle is unchanged by them.
+- Install it as an app: Android and desktop Chrome get an "Install" button on Today. iPhones get the Add to Home Screen steps, on Today and on Alerts, because iOS only allows web push for Home Screen apps (iOS 16.4+).
+- Not possible on the web, installed or not: alerts based on your location while Scran is closed. "Deals near you" works while it is open. Background alerts would need a native build with geofencing.
 - FR-2.3 (adjusting food for prescriptions and diagnoses) is left out on purpose: it would need clinical data and advice Scran cannot give safely. Diet and the 14 allergens cover FR-2.1, and every recommendation says it is not medical advice (NFR-4).
 - Web first. The Expo app runs on iOS and Android too, but the map is a placeholder on native and push is web push only.

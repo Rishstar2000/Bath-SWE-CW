@@ -3,6 +3,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Meal, MealRow, useCooking } from '@/components/meal';
 import { api } from '@/lib/api';
+import { InstallCard } from '@/components/installCard';
 import { Button, Card, Empty, LinkText, Loading, Meter, Notice, Screen, Section, Sticker, T } from '@/components/ui';
 import { useApi } from '@/lib/useApi';
 import { dayName, dayDate, expiryText, money, shortDate } from '@/lib/format';
@@ -76,6 +77,7 @@ export default function Today() {
       }>
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: space.xl, alignItems: 'flex-start' }}>
         <View style={{ flex: wide ? 1.35 : undefined, width: wide ? undefined : '100%' }}>
+          <InstallCard style={{ marginBottom: space.lg }} />
           <Card onPress={() => router.push('/budget')} accessibilityLabel="Open budget">
             <T v="smallStrong" color={colors.inkSoft}>
               Left this week

@@ -60,9 +60,15 @@ features.put('/recipes/:id/feedback', requireAuth, h(async (req, res) => {
 features.get('/products/barcode/:code', requireAuth, h(async (req, res) => {
   const code = String(req.params.code).replace(/\D/g, '');
   if (code.length < 8 || code.length > 14) throw new HttpError(400, 'A barcode has 8 to 14 digits');
-  let product;
+  // A product's details don't change, so a found barcode is kept for 30 days: rescans are instant
+  // and still work when Open Food Facts is slow.
+  const cacheKey = `off:product:v1:${code}`;
+  let product = await dbCache.get(cacheKey, 30 * 24 * 3600).catch(() => null);
   try {
-    product = await getProduct(code);
+    if (!product) {
+      product = await getProduct(code);
+      if (product) await dbCache.set(cacheKey, product).catch(() => {});
+    }
   } catch (e) {
     console.warn('barcode lookup failed', code, e.message);
     throw new HttpError(503, 'Open Food Facts isn\u2019t answering right now. Try again in a minute, or add the item by name.');

@@ -1,28 +1,12 @@
 import { expect, test } from '@playwright/test';
-
-// A fresh account per run, made through the API and deleted at the end.
-async function newStudent(request) {
-  const email = `ui-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
-  const res = await request.post('/api/auth/signup', { data: { name: 'Robin', email, password: 'correct-horse-battery' } });
-  expect(res.ok()).toBeTruthy();
-  const { token, user } = await res.json();
-  await request.put('/api/profile', { data: { weeklyBudgetPence: 4000 }, headers: { Authorization: `Bearer ${token}` } });
-  return { token, user };
-}
-
-async function signIn(page, { token, user }) {
-  await page.addInitScript(([t, u]) => {
-    localStorage.setItem('scran.token', t);
-    localStorage.setItem('scran.user', u);
-  }, [token, JSON.stringify(user)]);
-}
+import { newStudent, signIn } from './helpers.js';
 
 let student;
 test.beforeEach(async ({ request }) => {
   student = await newStudent(request);
 });
-test.afterEach(async ({ request }) => {
-  await request.delete('/api/profile', { headers: { Authorization: `Bearer ${student.token}` } });
+test.afterEach(async () => {
+  await student.remove();
 });
 
 test('D4: planning a week takes under 10 seconds from the tap', async ({ page }) => {

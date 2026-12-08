@@ -43,6 +43,12 @@ export default function RootLayout() {
       };
       add('link', { rel: 'manifest', href: '/manifest.json' });
       add('link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' });
+      // Opens full screen from the iPhone Home Screen, with Scran's name under the icon.
+      add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
+      add('meta', { name: 'mobile-web-app-capable', content: 'yes' });
+      add('meta', { name: 'apple-mobile-web-app-title', content: 'Scran' });
+      add('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'default' });
+      add('meta', { name: 'theme-color', content: '#F3F4F1' });
       add('meta', { name: 'description', content: 'A week of meals that fits your budget, uses what is in the fridge first and leaves out what you are allergic to.' });
     }
   }, []);

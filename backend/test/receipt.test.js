@@ -51,3 +51,36 @@ describe('receipt reading (FR-3.2)', () => {
     expect(parseReceipt('', '2026-12-08')).toMatchObject({ items: [], unmatched: [], totalPence: 0 });
   });
 });
+
+describe('receipt photos read by OCR', () => {
+  // What Tesseract really produced from test photos (see ui-tests/scanning.spec.js).
+  const OCR = `ALDT STORES
+BATH, WELLSWAY
+55 MILK 4PT 1.45 A
+CHEN THIGHS 1KG 3.29 A
+BROCCOLT 0.69 A
+BASWATI RICE 1KG 1.75 A
+WASHING UP LIQUID 0.898
+TOTAL, 5.07
+carD 8.07`;
+  const r = parseReceipt(OCR, '2026-12-08');
+
+  it('reads through look-alike letters', () => {
+    expect(r.items.map((i) => i.itemKey).sort()).toEqual(['basmati', 'broccoli', 'chicken-thigh', 'milk'].sort());
+  });
+  it('keeps a line whose VAT letter was read as a digit, and leaves non-food alone', () => {
+    expect(r.unmatched).toEqual([{ raw: 'WASHING UP LIQUID', pricePence: 89 }]);
+  });
+  it('does not trust a misread total: the card payment and the lines agree on 8.07', () => {
+    expect(r.totalPence).toBe(807);
+    expect(r.totalCheck).toMatch(/5\.07/);
+  });
+  it('trusts a total the card payment confirms, even with discounts', () => {
+    const t = parseReceipt('MILK 1.45\nEGGS 1.39\nCLUBCARD SAVING -0.20\nTOTAL 2.64\nCARD 2.64', '2026-12-08');
+    expect(t).toMatchObject({ totalPence: 264, totalFromReceipt: true, totalCheck: null });
+  });
+  it('does not invent food from unrelated words', () => {
+    const t = parseReceipt('DISHWASHER TABS 3.50\nKITCHEN ROLL 1.20\nTOTAL 4.70', '2026-12-08');
+    expect(t.items).toEqual([]);
+  });
+});

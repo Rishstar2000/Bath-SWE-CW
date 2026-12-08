@@ -16,3 +16,4 @@ pgdata/
 /public/
 test-results/
 playwright-report/
+/mobile/public/vendor/

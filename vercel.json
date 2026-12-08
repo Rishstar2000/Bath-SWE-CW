@@ -12,11 +12,12 @@
   },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/((?!_expo/|assets/|sw\\.js|favicon\\.ico|icon-.*\\.png|manifest\\.json).*)", "destination": "/index.html" }
+    { "source": "/((?!_expo/|assets/|vendor/|sw\\.js|favicon\\.ico|icon-.*\\.png|manifest\\.json).*)", "destination": "/index.html" }
   ],
   "headers": [
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }, { "key": "Service-Worker-Allowed", "value": "/" }] },
-    { "source": "/_expo/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+    { "source": "/_expo/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/vendor/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
   ],
   "crons": [{ "path": "/api/cron/daily", "schedule": "0 7 * * *" }],
   "regions": ["lhr1"]

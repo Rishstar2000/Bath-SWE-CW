@@ -1,7 +1,9 @@
 import { Platform } from 'react-native';
 import { api } from './api';
 
-export type PushState = 'unsupported' | 'unconfigured' | 'denied' | 'off' | 'on';
+import { isInstalled, isIOS } from './install';
+
+export type PushState = 'unsupported' | 'needs-install' | 'unconfigured' | 'denied' | 'off' | 'on';
 
 function urlB64ToUint8Array(base64: string) {
   const padding = '='.repeat((4 - (base64.length % 4)) % 4);
@@ -10,6 +12,8 @@ function urlB64ToUint8Array(base64: string) {
 }
 
 export async function pushState(): Promise<PushState> {
+  // iPhone and iPad: push exists only for web apps added to the Home Screen (iOS 16.4+).
+  if (Platform.OS === 'web' && isIOS() && !isInstalled()) return 'needs-install';
   if (Platform.OS !== 'web' || typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return 'unsupported';
   const { publicKey } = await api<{ publicKey: string | null }>('/api/notifications/vapid').catch(() => ({ publicKey: null }));
   if (!publicKey) return 'unconfigured';
@@ -21,7 +25,7 @@ export async function pushState(): Promise<PushState> {
 
 export async function enablePush(): Promise<PushState> {
   const state = await pushState();
-  if (state === 'unsupported' || state === 'unconfigured') return state;
+  if (state === 'unsupported' || state === 'unconfigured' || state === 'needs-install') return state;
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return 'denied';
   const { publicKey } = await api<{ publicKey: string }>('/api/notifications/vapid');

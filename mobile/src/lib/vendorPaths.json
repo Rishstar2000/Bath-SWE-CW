@@ -1,0 +1,4 @@
+{
+  "zxing": "/vendor/zxing-3.1.8",
+  "ocr": "/vendor/ocr-7.0.0"
+}

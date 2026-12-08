@@ -40,6 +40,7 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
+      - run: node ../scripts/vendor-assets.mjs
       - run: npx tsc --noEmit
       - run: EXPO_PUBLIC_API_URL= npx expo export -p web --output-dir ../public
       - uses: actions/upload-artifact@v4
@@ -60,7 +61,7 @@ jobs:
           name: web
           path: public
       - run: npm ci --prefix backend
-      - run: npm ci --prefix ui-tests && npx --prefix ui-tests playwright install --with-deps chromium
+      - run: npm ci --prefix ui-tests && npx --prefix ui-tests playwright install --with-deps chromium webkit
       # The API serves the built app too (SERVE_WEB), on one origin like Vercel. PGlite, no secrets.
       - run: |
           SERVE_WEB=public PORT=4000 node backend/src/server.js &

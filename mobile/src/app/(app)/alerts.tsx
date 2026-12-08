@@ -4,6 +4,7 @@ import { Button, Card, Empty, Loading, Notice, Screen, Section, T } from '@/comp
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { PushState, disablePush, enablePush, pushState } from '@/lib/push';
+import { IosInstallSteps } from '@/components/installCard';
 import { timeAgo } from '@/lib/format';
 import { colors, space } from '@/theme';
 
@@ -14,6 +15,7 @@ const PUSH_TEXT: Record<PushState, string> = {
   off: 'Off. Turn them on and Scran will tell you two days before food goes off, even when the app is closed.',
   denied: 'Blocked in your browser settings. Allow notifications for this site, then come back here.',
   unsupported: Platform.OS === 'web' ? 'This browser can’t receive push notifications. On iPhone, add Scran to your home screen first.' : 'Push notifications arrive in the next version of the phone app. Alerts still appear here.',
+  'needs-install': 'On iPhone, Scran can only send alerts once it is on your Home Screen:',
   unconfigured: 'Push is not set up on this server yet. Alerts still appear here every morning.',
 };
 
@@ -53,6 +55,7 @@ export default function Alerts() {
         <T v="small" color={colors.inkSoft} style={{ marginTop: 4 }}>
           {push ? PUSH_TEXT[push] : 'Checking…'}
         </T>
+        {push === 'needs-install' ? <IosInstallSteps /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.lg }}>
           {push === 'off' || push === 'denied' ? (
             <Button label="Turn on" small onPress={() => run('push', async () => setPush(await enablePush()))} loading={busy === 'push'} />

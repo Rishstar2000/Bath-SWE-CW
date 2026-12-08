@@ -1,8 +1,10 @@
 // Scanning into the pantry (FR-3.2).
-// Barcode: the phone camera with the browser's BarcodeDetector where it exists (Chrome on Android,
-// Chrome and Edge on desktop), or typing the digits under the bars. The product comes from Open Food Facts.
-// Receipt: a photo read on the phone with Tesseract (loaded only when asked for), or text pasted from
-// an online order email. Either way the text goes to the server, which picks out the food lines.
+// Barcode: the camera or a photo, read with the browser's own BarcodeDetector where it has one
+// (Chrome on Android and Mac) and otherwise with ZXing compiled to WebAssembly (iPhone, Firefox,
+// Chrome on Windows), or typing the digits. The product comes from Open Food Facts.
+// Receipt: a photo read on the phone with Tesseract, or text pasted from an online order email.
+// Both readers are served by Scran itself (see scripts/vendor-assets.mjs) and load only when used,
+// so they add nothing to how fast the app opens. Only text reaches the server.
 import { createElement, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Button, Card, Chip, Field, Notice, T } from '@/components/ui';
@@ -10,6 +12,7 @@ import { api } from '@/lib/api';
 import { money, shortDate } from '@/lib/format';
 import { allergenLabel, CHAINS } from '@/lib/meta';
 import { colors, radius, space } from '@/theme';
+import VENDOR from '@/lib/vendorPaths.json';
 
 type Added = { id: string; name: string };
 
@@ -21,7 +24,46 @@ type BarcodeResult = {
   flagged: string[];
 };
 
-const hasDetector = () => Platform.OS === 'web' && typeof window !== 'undefined' && 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
+const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+const canUseCamera = () => Platform.OS === 'web' && typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+
+let detectorPromise: Promise<{ detect: (src: any) => Promise<{ rawValue: string }[]> }> | null = null;
+// The browser's own reader if it handles shop barcodes, else ZXing (about 1 MB, fetched once and cached).
+export function getBarcodeDetector() {
+  detectorPromise ??= (async () => {
+    const Native = (window as any).BarcodeDetector;
+    if (Native) {
+      try {
+        const supported: string[] = await Native.getSupportedFormats();
+        if (FORMATS.every((f) => supported.includes(f))) return new Native({ formats: FORMATS });
+      } catch {}
+    }
+    const mod: any = await import('barcode-detector/ponyfill');
+    mod.prepareZXingModule({
+      overrides: { locateFile: (path: string, prefix: string) => (path.endsWith('.wasm') ? `${VENDOR.zxing}/${path}` : prefix + path) },
+    });
+    return new mod.BarcodeDetector({ formats: FORMATS });
+  })();
+  detectorPromise.catch(() => {
+    detectorPromise = null;
+  });
+  return detectorPromise;
+}
+
+// A hidden file input, attached to the page because iPhone Safari ignores detached ones.
+function pickImage(onFile: (f: File) => void) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.style.display = 'none';
+  input.onchange = () => {
+    const f = input.files?.[0];
+    input.remove();
+    if (f) onFile(f);
+  };
+  document.body.appendChild(input);
+  input.click();
+}
 
 export function BarcodeScan({ onAdded, onClose }: { onAdded: (items: Added[], message: string) => void; onClose: () => void }) {
   const [code, setCode] = useState('');
@@ -55,7 +97,7 @@ export function BarcodeScan({ onAdded, onClose }: { onAdded: (items: Added[], me
         const video = videoRef.current as HTMLVideoElement;
         video.srcObject = stream;
         await video.play();
-        const detector = new (window as any).BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+        const detector = await getBarcodeDetector();
         while (!stop) {
           const codes = await detector.detect(video).catch(() => []);
           if (codes.length) {
@@ -68,7 +110,7 @@ export function BarcodeScan({ onAdded, onClose }: { onAdded: (items: Added[], me
           await new Promise((r) => setTimeout(r, 250));
         }
       } catch {
-        setError("Couldn't open the camera. Type the numbers under the barcode instead.");
+        setError("Couldn't open the camera. Try a photo of the barcode, or type the numbers under it.");
         setCamera(false);
       }
     })();
@@ -77,6 +119,26 @@ export function BarcodeScan({ onAdded, onClose }: { onAdded: (items: Added[], me
       stream?.getTracks().forEach((t) => t.stop());
     };
   }, [camera]);
+
+  const fromPhoto = () =>
+    pickImage(async (file) => {
+      setError(null);
+      setBusy(true);
+      try {
+        const detector = await getBarcodeDetector();
+        const codes = await detector.detect(await createImageBitmap(file));
+        if (!codes.length) {
+          setBusy(false);
+          setError("Couldn't find a barcode in that photo. Get closer so the bars fill the picture, or type the numbers.");
+          return;
+        }
+        setCode(codes[0].rawValue);
+        await lookup(codes[0].rawValue);
+      } catch {
+        setBusy(false);
+        setError("Couldn't read that photo. Type the numbers under the barcode instead.");
+      }
+    });
 
   const add = async () => {
     if (!found) return;
@@ -111,13 +173,12 @@ export function BarcodeScan({ onAdded, onClose }: { onAdded: (items: Added[], me
           })}
           <Button label="Stop camera" kind="quiet" small onPress={() => setCamera(false)} style={{ marginTop: space.sm, alignSelf: 'flex-start' }} />
         </View>
-      ) : hasDetector() ? (
-        <Button label="Use camera" kind="secondary" onPress={() => setCamera(true)} style={{ alignSelf: 'flex-start', marginBottom: space.md }} />
-      ) : (
-        <T v="small" color={colors.inkSoft} style={{ marginBottom: space.md }}>
-          This browser can't read barcodes from the camera, so type the numbers under the bars.
-        </T>
-      )}
+      ) : Platform.OS === 'web' ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.md }}>
+          {canUseCamera() ? <Button label="Use camera" kind="secondary" onPress={() => setCamera(true)} /> : null}
+          <Button label="Photo of the barcode" kind="secondary" onPress={fromPhoto} loading={busy && !found && !code} />
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}>
           <Field label="Barcode number" value={code} onChangeText={(v) => setCode(v.replace(/\D/g, ''))} keyboardType="number-pad" inputMode="numeric" placeholder="5000169005804" onSubmitEditing={() => lookup(code)} />
@@ -152,16 +213,34 @@ export function BarcodeScan({ onAdded, onClose }: { onAdded: (items: Added[], me
 
 // ---------------- Receipt ----------------
 type ReceiptLine = { raw: string; name: string; itemKey: string; category: string; quantity: number; pricePence: number; expiryDate: string | null };
-type ReceiptResult = { items: ReceiptLine[]; unmatched: { raw: string; pricePence: number }[]; totalPence: number; totalFromReceipt: boolean };
+type ReceiptResult = { items: ReceiptLine[]; unmatched: { raw: string; pricePence: number }[]; totalPence: number; totalFromReceipt: boolean; totalCheck?: string | null };
 
-const TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+// Phone photos are often 4000 px wide: shrink to at most 2000 px (much faster to read on a phone),
+// enlarge small images to 1000 px, and make it greyscale. Tesseract does the rest.
+async function prepareImage(file: File): Promise<Blob | File> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(2000 / Math.max(bmp.width, bmp.height), Math.max(1, 1000 / bmp.width));
+    const w = Math.round(bmp.width * scale);
+    const h = Math.round(bmp.height * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d')!;
+    ctx.filter = 'grayscale(1) contrast(1.2)';
+    ctx.drawImage(bmp, 0, 0, w, h);
+    return await new Promise((resolve) => canvas.toBlob((b) => resolve(b ?? file), 'image/png'));
+  } catch {
+    return file;
+  }
+}
 
 function loadTesseract(): Promise<any> {
   const w = window as any;
   if (w.Tesseract) return Promise.resolve(w.Tesseract);
   return new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = TESSERACT;
+    s.src = `${VENDOR.ocr}/tesseract.min.js`;
     s.async = true;
     s.onload = () => resolve(w.Tesseract);
     s.onerror = () => reject(new Error('Could not load the text reader.'));
@@ -194,32 +273,30 @@ export function ReceiptScan({ onAdded, onClose }: { onAdded: (items: Added[], me
     }
   };
 
-  const pickPhoto = () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.setAttribute('capture', 'environment');
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
+  const pickPhoto = () =>
+    pickImage(async (file) => {
       setError(null);
-      setReading('Loading the text reader (first time only)');
+      setReading('Loading the text reader (about 5 MB, first time only)');
       try {
         const Tesseract = await loadTesseract();
-        setReading('Reading the receipt');
-        const { data } = await Tesseract.recognize(file, 'eng', {
+        // Everything from Scran's own server: worker, engine (the browser picks the fastest build) and English data.
+        const worker = await Tesseract.createWorker('eng', 1, {
+          workerPath: `${VENDOR.ocr}/worker.min.js`,
+          corePath: `${VENDOR.ocr}/core`,
+          langPath: `${VENDOR.ocr}/lang`,
           logger: (m: any) => m.status === 'recognizing text' && setReading(`Reading the receipt, ${Math.round(m.progress * 100)}%`),
         });
+        setReading('Reading the receipt');
+        const { data } = await worker.recognize(await prepareImage(file));
+        await worker.terminate();
         setText(data.text);
         setReading(null);
         await parse(data.text);
       } catch (e: any) {
         setReading(null);
-        setError(`${e.message ?? "Couldn't read that photo."} You can paste the receipt text instead.`);
+        setError(`${e?.message ?? "Couldn't read that photo."} You can paste the receipt text instead.`);
       }
-    };
-    input.click();
-  };
+    });
 
   const toggle = (i: number) => setKeep((k) => {
     const n = new Set(k);
@@ -314,6 +391,11 @@ export function ReceiptScan({ onAdded, onClose }: { onAdded: (items: Added[], me
               );
             })}
           </View>
+          {result.totalCheck ? (
+            <Notice tone="warn" style={{ marginTop: space.sm }}>
+              {`${result.totalCheck} Scran will use ${money(result.totalPence)} instead.`}
+            </Notice>
+          ) : null}
           {result.unmatched.length ? (
             <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.sm }}>
               {`Not recognised: ${result.unmatched.map((u) => u.raw).slice(0, 6).join(', ')}${result.unmatched.length > 6 ? '…' : ''}. Add those by hand if they're food.`}

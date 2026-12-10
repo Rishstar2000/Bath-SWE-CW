@@ -45,7 +45,7 @@ export function HouseholdCard() {
           .
         </T>
         <T v="small" color={colors.inkSoft} style={{ marginTop: space.sm }}>
-          Pantry items you mark as shared count as "already have" on their lists, and the list warns you when a flatmate has already bought something this week. Plans and budgets stay your own.
+          Pantry items you mark as shared count as &quot;already have&quot; on their lists, and the list warns you when a flatmate has already bought something this week. Plans and budgets stay your own.
         </T>
         {error ? <Notice tone="error" style={{ marginTop: space.md }}>{error}</Notice> : null}
         <Button label="Leave household" kind="quiet" small onPress={() => run(() => api('/api/household', { method: 'DELETE' }))} loading={busy} style={{ marginTop: space.md, alignSelf: 'flex-start' }} />

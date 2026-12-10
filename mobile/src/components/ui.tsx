@@ -97,7 +97,7 @@ export function Screen({
         ) : null}
         {offline ? (
           <Notice tone="warn" style={{ marginBottom: space.lg }}>
-            You're offline. This is the copy saved on your phone.
+            You&apos;re offline. This is the copy saved on your phone.
           </Notice>
         ) : null}
         {title ? (

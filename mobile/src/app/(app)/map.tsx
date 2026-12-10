@@ -56,11 +56,16 @@ export default function Shops() {
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (!here) return;
+  const [shownFor, setShownFor] = useState(here);
+  if (here !== shownFor) {
+    setShownFor(here);
     setStores(null);
     setSelected(null);
     setRoute(null);
+  }
+
+  useEffect(() => {
+    if (!here) return;
     api<{ stores: Store[]; source: string }>(`/api/stores/nearby?lat=${here.lat.toFixed(4)}&lng=${here.lng.toFixed(4)}&radius=3000`)
       .then((r) => {
         setStores(r.stores);

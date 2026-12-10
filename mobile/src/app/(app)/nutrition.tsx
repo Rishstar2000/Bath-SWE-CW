@@ -1,5 +1,5 @@
 // Nutrition (FR-1.1 targets, FR-1.2 progress compared week to week). Every figure is an estimate.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Card, Empty, Field, Loading, Meter, Notice, Screen, Section, T } from '@/components/ui';
@@ -44,9 +44,12 @@ export default function Nutrition() {
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (data) setForm({ kcal: String(data.targets.kcal), protein: String(data.targets.protein), fibre: String(data.targets.fibre) });
-  }, [data?.targets.kcal, data?.targets.protein, data?.targets.fibre]);
+  const targetsKey = data ? `${data.targets.kcal}|${data.targets.protein}|${data.targets.fibre}` : null;
+  const [formFor, setFormFor] = useState<string | null>(null);
+  if (data && targetsKey !== formFor) {
+    setFormFor(targetsKey);
+    setForm({ kcal: String(data.targets.kcal), protein: String(data.targets.protein), fibre: String(data.targets.fibre) });
+  }
 
   const save = async (reset = false) => {
     setBusy(true);
@@ -90,7 +93,7 @@ export default function Nutrition() {
                   </View>
                 ))}
                 <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.sm }}>
-                  Planned meals cover lunch and dinner. Breakfast, snacks and drinks aren't counted, so a day under target is expected.
+                  Planned meals cover lunch and dinner. Breakfast, snacks and drinks aren&apos;t counted, so a day under target is expected.
                 </T>
               </Card>
             ) : (

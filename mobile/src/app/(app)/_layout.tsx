@@ -19,6 +19,8 @@ export default function AppLayout() {
       api<{ unread: number }>('/api/notifications')
         .then((r) => setUnread(r.unread))
         .catch(() => {});
+      // path is not read here: it refetches the unread count on every navigation.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user, path]),
   );
 

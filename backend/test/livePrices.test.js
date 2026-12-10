@@ -63,6 +63,9 @@ describe('live adapter (D6)', () => {
     const live = liveAdapter({ load: async () => new Map([['tesco:onion', { product: 'Onions 1kg', pence: 85, regularPence: 85, discountPct: null, scrapedAt: '2026-12-08' }]]) });
     const deals = await live.discounts('tesco', { week: '2026-12-07' });
     expect(deals.find((d) => d.itemKey === 'onion')).toBeUndefined();
+    // and the list prices the onion at the live 85p
+    const tesco = (await live.pricesForItem(getCatalogueItem('onion'), { week: '2026-12-07' })).find((p) => p.chain === 'tesco');
+    expect(tesco).toMatchObject({ pence: 85, sourceType: 'live', isEstimate: false });
   });
 });
 

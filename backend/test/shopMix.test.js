@@ -40,7 +40,7 @@ describe('shop mixes (FR-4.2)', () => {
     expect(options[0].shops[0].chain).toBe('tesco');
   });
 
-  it('maxShops 1 only offers single shops', () => {
+  it('AT-02D: maxShops 1 only offers single shops', () => {
     const { options } = shopMixes({ items, stores, home, prefs: { maxShops: 1 } });
     expect(options.every((o) => o.shops.length === 1)).toBe(true);
   });

@@ -1,4 +1,4 @@
-import { Pressable, Platform, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Chip, Field, Segmented, Stepper, T } from './ui';
 import { money } from '@/lib/format';
 import { ALLERGENS, CHAINS, DIETS, NOT_MEDICAL } from '@/lib/meta';

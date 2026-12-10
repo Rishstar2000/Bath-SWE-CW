@@ -4,11 +4,10 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { errorBody, errorHandler } from './lib/http.js';
 import { api } from './routes/index.js';
-import { liveAdapter, setPriceAdapter } from './services/food/prices.js';
-import { liveConfigured } from './services/food/livePrices.js';
+import { useConfiguredPriceSource } from './services/food/prices.js';
 
 // D6: switching to live prices is configuration only. The planner and list never change.
-if (liveConfigured()) setPriceAdapter(liveAdapter());
+useConfiguredPriceSource();
 
 export function createApp() {
   const app = express();

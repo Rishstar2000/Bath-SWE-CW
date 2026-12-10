@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { AuthShell } from '@/components/authShell';
 import { Button, Divider, Field, Notice, T } from '@/components/ui';
@@ -20,9 +20,12 @@ export default function Login() {
 
   // The first request after a quiet spell wakes the server, which can take ten seconds.
   useEffect(() => {
-    if (!busy) return setSlow(false);
+    if (!busy) return;
     const t = setTimeout(() => setSlow(true), 3500);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      setSlow(false);
+    };
   }, [busy]);
   const pw = useRef<any>(null);
 
@@ -95,7 +98,7 @@ export default function Login() {
         </View>
       ) : null}
       <T v="small" color={colors.inkSoft} style={{ marginTop: space.md }}>
-        Sam's account comes with a stocked fridge, a peanut and tree nut allergy and eight weeks of spending.
+        Sam&apos;s account comes with a stocked fridge, a peanut and tree nut allergy and eight weeks of spending.
       </T>
     </AuthShell>
   );

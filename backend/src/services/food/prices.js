@@ -2,9 +2,9 @@
 // Every price it returns carries: source, sourceType ('sample' | 'live' | 'fallback'), asOf date and isEstimate.
 // Live prices (RapidAPI) replace sample ones by changing only the adapter choice in app.js.
 import crypto from 'node:crypto';
-import { CATALOGUE, CHAINS, SAMPLE_DATASET, chainByKey, matchCatalogue, normaliseName } from './catalogue.js';
+import { CATALOGUE, CHAINS, SAMPLE_DATASET, chainByKey, matchCatalogue } from './catalogue.js';
 import { isoWeekKey } from '../../lib/dates.js';
-import { loadLiveTable, toPrice } from './livePrices.js';
+import { liveConfigured, liveCoverage, loadLiveTable, refreshLivePrices, toPrice, usage } from './livePrices.js';
 
 function hashUnit(s) {
   const h = crypto.createHash('sha1').update(s).digest();
@@ -95,6 +95,24 @@ export function setPriceAdapter(adapter) {
 }
 export function getPriceAdapter() {
   return activeAdapter;
+}
+
+// D6: everything outside pricing goes through these three calls, so no caller knows which
+// source is behind the adapter. Switching to live prices is configuration only.
+export function useConfiguredPriceSource() {
+  if (liveConfigured()) setPriceAdapter(liveAdapter());
+}
+
+// Where prices come from right now (D2): live coverage and this month's allowance, or sample only.
+export async function priceSourceStatus() {
+  if (!liveConfigured()) return { live: false, sample: SAMPLE_DATASET };
+  const [coverage, u] = await Promise.all([liveCoverage(), usage()]);
+  return { live: true, sample: SAMPLE_DATASET, coverage, usage: u };
+}
+
+// Spend up to `max` calls refreshing the stalest prices. loadRecipes comes from the caller.
+export function refreshPrices(opts) {
+  return refreshLivePrices(opts);
 }
 
 function fallbackPrices(name) {

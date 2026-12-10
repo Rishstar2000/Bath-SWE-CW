@@ -8,7 +8,6 @@
 import { many, one } from '../../db/index.js';
 import { dbCache } from '../../lib/cache.js';
 import { CATALOGUE, chainByKey, getCatalogueItem, matchCatalogue, normaliseName } from './catalogue.js';
-import { loadRecipes } from '../../domain/recipes.js';
 
 export const LIVE_HOST = 'uk-supermarket-prices-tesco-sainsburys-asda-morrisons.p.rapidapi.com';
 export const LIVE_SOURCE = 'UK Supermarket Prices API (RapidAPI)';
@@ -151,7 +150,8 @@ export async function fetchLivePrice(itemKey, chain, opts = {}) {
 // Ingredients that appear in the most current plans, then everyday staples.
 const STAPLES = ['onion', 'potato', 'carrot', 'pasta', 'rice', 'chicken-thigh', 'beef-mince', 'milk', 'eggs', 'tinned-tomatoes', 'bread', 'cheddar'];
 
-async function demandedItems() {
+// The caller passes loadRecipes, so this service never imports the domain layer above it.
+async function demandedItems(loadRecipes) {
   const rows = await many(`SELECT data FROM meal_plans WHERE week_start >= (current_date - 7)`).catch(() => []);
   const recipes = rows.length ? await loadRecipes().catch(() => []) : [];
   const byId = new Map(recipes.map((r) => [r.id, r]));
@@ -176,9 +176,9 @@ async function checkedAt(chain, itemKey) {
 
 // Spend up to `max` calls on the stalest prices for the most-needed items. Shops are visited in
 // LIVE_CHAINS order, so each item gets a live price at the quick shops first.
-export async function refreshLivePrices({ max = 1, chains = process.env.RAPIDAPI_CHAINS?.split(',') ?? LIVE_CHAINS, ...opts } = {}) {
+export async function refreshLivePrices({ max = 1, chains = process.env.RAPIDAPI_CHAINS?.split(',') ?? LIVE_CHAINS, loadRecipes = async () => [], ...opts } = {}) {
   if (!liveConfigured()) return { skipped: 'No RAPIDAPI_KEY set', results: [] };
-  const items = await demandedItems();
+  const items = await demandedItems(loadRecipes);
   const staleBefore = Date.now() - FRESH_DAYS * 864e5;
   const targets = [];
   for (const chain of chains) {

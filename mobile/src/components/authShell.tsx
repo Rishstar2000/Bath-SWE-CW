@@ -25,7 +25,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           </T>
           <View style={{ marginTop: wide ? 0 : space.lg, maxWidth: 420 }}>
             <T v={wide ? 'heading' : 'body'} color="#E6E8E3" style={wide ? { fontSize: 24, lineHeight: 31, fontFamily: 'DMSans_500Medium' } : undefined}>
-              A week of meals that fits your budget, uses what's in the fridge first and never includes what you're allergic to.
+              A week of meals that fits your budget, uses what&apos;s in the fridge first and never includes what you&apos;re allergic to.
             </T>
             {wide ? (
               <View style={{ marginTop: space.xxl, flexDirection: 'row', alignItems: 'center', gap: space.md }}>

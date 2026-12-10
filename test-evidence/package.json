@@ -1,0 +1,32 @@
+{
+  "name": "scran-test-evidence",
+  "private": true,
+  "description": "One script per test case in the testing rubric. Run from the NPM Scripts panel in VS Code.",
+  "scripts": {
+    "tc01-signup": "echo 'TC-01 Sign-up creates an account' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/api.test.js -t 'signs up a new user'",
+    "tc02-login": "echo 'TC-02 Wrong password rejected, right one accepted' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/api.test.js -t 'signs up a new user|logs in with the right password only'",
+    "tc03-consent": "echo 'TC-03 Allergies refused without consent (D3)' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/api.test.js -t 'signs up a new user|refuses allergies without consent'",
+    "tc04-encrypted": "echo 'TC-04 Allergies stored encrypted in their own table (D3)' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/api.test.js -t 'signs up a new user|stores allergies encrypted'",
+    "tc05-erasure": "echo 'TC-05 Export, then delete the account and every record (D3)' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/api.test.js -t 'signs up a new user|stores allergies encrypted|exports all data'",
+    "tc06-allergen": "echo 'TC-06 Recipe with an allergen on the profile is excluded (D1)' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/safety.test.js -t 'excludes a recipe with an allergen'",
+    "tc07-unknown": "echo 'TC-07 Recipe with unknown allergen data is excluded (D1, fail closed)' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/safety.test.js -t 'unknown allergen data'",
+    "tc08-zero-unsafe": "echo 'TC-08 Zero unsafe recipes for a soya and crustacean allergy (D1)' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/safety.test.js -t 'zero unsafe recipes'",
+    "tc09-price-labels": "echo 'TC-09 AT-02A: 100% of prices carry source, date and estimate flag (D2), shown on the List screen' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/prices.test.js -t 'labels 100% of prices' && cd ../ui-tests && npx playwright test --reporter=list journey.spec.js -g 'AT-02A' --project=android",
+    "tc10-adapter-swap": "echo 'TC-10 Swapping the price adapter changes no callers (D6)' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/prices.test.js -t 'swapping the adapter'",
+    "tc11-plan-speed": "echo 'TC-11 Seven-day plan within budget in under 10 s (D4)' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/planner.test.js -t 'plans 7 days within budget'",
+    "tc12-expiry": "echo 'TC-12 Expiry alert exactly 2 days ahead, not 3 (D7)' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/expiry.test.js -t 'alerts exactly 2 days ahead'",
+    "tc13-pantry-skip": "echo 'TC-13 AT-01A: vegetarian week, pantry items left off the list' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/shoppingList.test.js test/acceptance.test.js -t 'skips an item already in the inventory|AT-01A'",
+    "tc14-budget": "echo 'TC-14 Spending recorded and remaining budget reported' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/api.test.js -t 'signs up a new user|records spending and reports remaining'",
+    "tc15-at02c": "echo 'TC-15 AT-02C: two-shop split not called cheaper when bus fares outweigh the saving' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/shopMix.test.js -t 'AT-02C'",
+    "tc16-at02b": "echo 'TC-16 AT-02B: a live price with no offer removes the simulated deal' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/livePrices.test.js -t 'removes the simulated deal'",
+    "tc17-receipt-total": "echo 'TC-17 Receipt total misread by OCR is not trusted' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/receipt.test.js -t 'does not trust a misread total'",
+    "tc18-browser-d4": "echo 'TC-18 Browser: plan on screen under 10 s after the tap (D4, Android)' && echo && cd ../ui-tests && npx playwright test --reporter=list journey.spec.js -g 'D4' --project=android",
+    "tc19-browser-d5": "echo 'TC-19 Browser: plan and list open with no connection (D5, Android)' && echo && cd ../ui-tests && npx playwright test --reporter=list journey.spec.js -g 'D5' --project=android",
+    "tc20-iphone-scan": "echo 'TC-20 iPhone Safari: barcode photo read and product found (FR-3.2)' && echo && cd ../ui-tests && npx playwright test --reporter=list scanning.spec.js -g 'barcode' --project=iphone",
+    "tc21-at01b-swap": "echo 'TC-21 AT-01B: a swapped meal passes the same filter; list and total recalculated' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/acceptance.test.js -t 'AT-01B'",
+    "tc22-at01d-over-budget": "echo 'TC-22 AT-01D: over-budget plan flagged with its total, warning and advice' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/acceptance.test.js -t 'AT-01D' && cd ../ui-tests && npx playwright test --reporter=list journey.spec.js -g 'AT-01D' --project=android",
+    "tc23-at02d-one-shop": "echo 'TC-23 AT-02D: allowing 1 shop lists only single-shop options' && echo && cd ../backend && npx vitest run --reporter=verbose --hideSkippedTests test/shopMix.test.js -t 'AT-02D'",
+    "s1-all-coverage": "echo 'S1 Full backend suite with coverage (NFR-6, 90% of lines)' && echo && cd ../backend && npx vitest run --coverage --coverage.reporter=text-summary",
+    "s2-live-journey": "echo 'S2 Whole week on the live site through the API' && echo && node ../scripts/e2e.mjs https://scran-two.vercel.app"
+  }
+}

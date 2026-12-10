@@ -152,7 +152,7 @@ features.get('/deals/nearby', requireAuth, h(async (req, res) => {
   const list = await shoppingList(req.userId);
   if (!list) return res.json({ shops: [] });
   const wanted = new Set(list.items.filter((i) => !i.have && !i.bought).map((i) => i.key));
-  let stores = [];
+  let stores;
   try {
     ({ stores } = await findNearbyStores(here.lat, here.lng, { radius: 800, cache: dbCache }));
   } catch {

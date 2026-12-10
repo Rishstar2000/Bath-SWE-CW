@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Meal, MealRow, useCooking } from '@/components/meal';
-import { Button, Card, Empty, Loading, Notice, Screen, Section, Sticker, T } from '@/components/ui';
+import { Button, Card, Empty, Loading, Notice, Screen, Sticker, T } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useAuth } from '@/lib/auth';
 import { addDaysIso, dayName, money, shortDate, todayIso } from '@/lib/format';
 import { allergenLabel } from '@/lib/meta';
-import { colors, radius, space } from '@/theme';
+import { colors, space } from '@/theme';
 
 type Plan = {
   startDate: string;
@@ -136,7 +136,7 @@ export default function PlanScreen() {
       </View>
       {plan.usesPantry.some((p) => p.expiringSoon) ? (
         <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.sm }}>
-          Yellow means it goes off within three days, so it's early in the week.
+          Yellow means it goes off within three days, so it&apos;s early in the week.
         </T>
       ) : null}
     </Card>

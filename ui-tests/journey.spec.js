@@ -42,3 +42,28 @@ test('D5: the plan and shopping list still open with no connection', async ({ pa
   await expect(page.getByText(/You're offline/)).toBeVisible();
   await context.setOffline(false);
 });
+
+test('AT-01D: an over-budget plan shows the total, a warning and advice', async ({ page, request }) => {
+  const tight = await newStudent(request, { weeklyBudgetPence: 500 });
+  try {
+    await signIn(page, tight);
+    await page.goto('/plan');
+    await page.getByRole('button', { name: 'Plan my week' }).click();
+    await expect(page.getByText(/more than the £5\.00 you have left/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Add food you already have to the pantry, or raise your budget/)).toBeVisible();
+  } finally {
+    await tight.remove();
+  }
+});
+
+test('AT-02A: the List screen shows each shop total, marked estimated, with the price source and date', async ({ page }) => {
+  await signIn(page, student);
+  await page.goto('/plan');
+  await page.getByRole('button', { name: 'Plan my week' }).click();
+  await expect(page.getByText(/Planned in/)).toBeVisible({ timeout: 30_000 });
+  await page.goto('/list');
+  await expect(page.getByText('Price at each shop')).toBeVisible({ timeout: 30_000 });
+  // Sample prices: each chain total is labelled "estimated", and the note gives the source and its date.
+  await expect(page.getByText('estimated', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/estimate from Scran's sample price list, last updated \d/)).toBeVisible();
+});

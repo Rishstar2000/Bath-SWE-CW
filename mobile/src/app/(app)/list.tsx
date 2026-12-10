@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, View, useWindowDimensions, Platform } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Card, Empty, Loading, Meter, Notice, Screen, Section, Sticker, T } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -164,7 +164,7 @@ export default function ListScreen() {
         </ScrollView>
         {list.totals.some((t) => t.live) && list.totals.some((t) => !t.live) ? (
           <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.sm }}>
-            Totals marked "estimated" use Scran's sample prices, so they can be off in either direction. Compare them with care.
+            Totals marked &quot;estimated&quot; use Scran&apos;s sample prices, so they can be off in either direction. Compare them with care.
           </T>
         ) : null}
 
@@ -282,7 +282,7 @@ export default function ListScreen() {
                   ))}
                   {have.length === 0 ? (
                     <T v="small" color={colors.inkSoft}>
-                      Nothing from your pantry is in this week's recipes.
+                      Nothing from your pantry is in this week&apos;s recipes.
                     </T>
                   ) : null}
                 </View>

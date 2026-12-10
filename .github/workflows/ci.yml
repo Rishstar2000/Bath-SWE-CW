@@ -1,5 +1,6 @@
-# Runs on every push and pull request: API tests with coverage (NFR-6, fails under 90% of lines),
-# a type check and web build of the app, then the browser tests (D4, D5) against a local build.
+# Runs on every push and pull request: static checks (ESLint, including the development view's
+# dependency rules), API tests with coverage (NFR-6, fails under 90% of lines), a type check and
+# web build of the app, then the browser tests (D4, D5, AT-01D) against a local build.
 name: CI
 
 on:
@@ -20,6 +21,7 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm run coverage
       - uses: actions/upload-artifact@v5
         if: always()
@@ -41,6 +43,7 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
       - run: node ../scripts/vendor-assets.mjs
+      - run: npx eslint src
       - run: npx tsc --noEmit
       - run: EXPO_PUBLIC_API_URL= npx expo export -p web --output-dir ../public
       - uses: actions/upload-artifact@v5

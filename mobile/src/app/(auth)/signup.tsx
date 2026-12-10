@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { TextInput } from 'react-native';
 import { Link, router } from 'expo-router';
 import { AuthShell } from '@/components/authShell';
 import { Button, Field, Notice, T } from '@/components/ui';

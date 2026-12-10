@@ -7,13 +7,19 @@ export function useApi<T>(path: string | null) {
   const [data, setData] = useState<(T & { offline?: boolean }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(Boolean(path));
+  const [loadedPath, setLoadedPath] = useState(path);
+  if (path !== loadedPath) {
+    setLoadedPath(path);
+    setLoading(Boolean(path));
+  }
   const [refreshing, setRefreshing] = useState(false);
   const first = useRef(true);
 
+  // Fetches and stores the result. Every state change happens after the request, so the
+  // effect below only starts it (no state set synchronously inside the effect).
   const load = useCallback(
-    async (mode: 'initial' | 'refresh' | 'silent' = 'silent') => {
+    async () => {
       if (!path) return;
-      if (mode === 'refresh') setRefreshing(true);
       try {
         const res = await api<T>(path);
         setData(res);
@@ -28,11 +34,28 @@ export function useApi<T>(path: string | null) {
     [path],
   );
 
+  // First load for this path. State is set only in the callbacks, and a response for a path
+  // the screen has since left is ignored.
   useEffect(() => {
     first.current = true;
-    setLoading(Boolean(path));
-    load('initial');
-  }, [load, path]);
+    if (!path) return;
+    let current = true;
+    api<T>(path)
+      .then((res) => {
+        if (!current) return;
+        setData(res);
+        setError(null);
+      })
+      .catch((e: any) => {
+        if (current) setError(e.message);
+      })
+      .finally(() => {
+        if (current) setLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [path]);
 
   useFocusEffect(
     useCallback(() => {
@@ -40,9 +63,20 @@ export function useApi<T>(path: string | null) {
         first.current = false;
         return;
       }
-      load('silent');
+      load();
     }, [load]),
   );
 
-  return { data, setData, error, loading, refreshing, reload: () => load('silent'), refresh: () => load('refresh') };
+  return {
+    data,
+    setData,
+    error,
+    loading,
+    refreshing,
+    reload: load,
+    refresh: () => {
+      setRefreshing(true);
+      return load();
+    },
+  };
 }

@@ -5,7 +5,6 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { many, query } from '../db/index.js';
 import { requireAuth } from '../lib/auth.js';
-import { today } from '../lib/dates.js';
 import { HttpError, parse } from '../lib/http.js';
 import { dbCache } from '../lib/cache.js';
 import { ALLERGEN_KEYS, DIET_KEYS } from '../services/food/allergens.js';

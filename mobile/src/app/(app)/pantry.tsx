@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, TextInput, View, Platform } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Button, Card, Chip, Empty, Field, Loading, Notice, Screen, Section, Segmented, Sticker, T } from '@/components/ui';
 import { BarcodeScan, ReceiptScan } from '@/components/scan';
@@ -224,7 +224,7 @@ export default function Pantry() {
   const inHousehold = Boolean(household.data?.household);
   const [flash, setFlash] = useState<string | null>(null);
 
-  const items = data?.items ?? [];
+  const items = useMemo(() => data?.items ?? [], [data]);
   const groups = useMemo(() => {
     if (sort === 'name') return [['A to Z', [...items].sort((a, b) => a.name.localeCompare(b.name))]] as [string, Item[]][];
     const g: [string, Item[]][] = [

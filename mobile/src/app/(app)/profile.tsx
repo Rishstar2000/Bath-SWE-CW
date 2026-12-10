@@ -5,11 +5,10 @@ import { Button, Card, Field, Notice, Screen, Section, Segmented, T } from '@/co
 import { HealthFields, ProfileDraft, Toggle, WeekFields, draftFrom, draftToBody } from '@/components/profileForm';
 import { HouseholdCard } from '@/components/household';
 import { readSettings, saveSettings } from '@/lib/settings';
-import { A11y, readA11y, saveA11y } from '@/theme';
 import { api } from '@/lib/api';
 import { storage } from '@/lib/storage';
 import { useAuth } from '@/lib/auth';
-import { colors, space } from '@/theme';
+import { A11y, colors, readA11y, saveA11y, space } from '@/theme';
 
 export default function Profile() {
   const { user, setUser, logOut } = useAuth();
@@ -112,7 +111,7 @@ export default function Profile() {
         <Card onPress={() => router.push('/nutrition')} accessibilityLabel="Nutrition targets and progress">
           <T v="bodyStrong">Targets and progress</T>
           <T v="small" color={colors.inkSoft} style={{ marginTop: 2 }}>
-            Set daily calories, protein and fibre, and compare this week's meals with last week's.
+            Set daily calories, protein and fibre, and compare this week&apos;s meals with last week&apos;s.
           </T>
         </Card>
       </Section>
@@ -124,7 +123,7 @@ export default function Profile() {
       <Section title="Deals near you">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
           <T v="small" color={colors.inkSoft} style={{ flex: 1 }}>
-            While Scran is open, tell me when I'm within 400 m of a shop with a deal on something on my list. Your location is checked on this phone and used only for that one question, never stored.
+            While Scran is open, tell me when I&apos;m within 400 m of a shop with a deal on something on my list. Your location is checked on this phone and used only for that one question, never stored.
           </T>
           <Toggle value={nearDeals} onChange={changeNearDeals} label="Tell me about deals near me" />
         </View>
@@ -154,7 +153,7 @@ export default function Profile() {
           <Toggle value={a11y.highContrast} onChange={(v) => changeA11y({ highContrast: v })} label="High contrast" />
         </View>
         <T v="tiny" color={colors.inkSoft} style={{ marginTop: space.sm }}>
-          Saved on this device. Scran also follows your phone's own text size.
+          Saved on this device. Scran also follows your phone&apos;s own text size.
         </T>
       </Section>
 
@@ -169,7 +168,7 @@ export default function Profile() {
         <Card style={{ marginTop: space.xl, borderColor: confirmDelete ? colors.beet : colors.line }}>
           <T v="bodyStrong">Delete my account</T>
           <T v="small" color={colors.inkSoft} style={{ marginTop: 4 }}>
-            Removes your profile, allergies, pantry, plans and spending straight away. Backups are cleared within 30 days. This can't be undone.
+            Removes your profile, allergies, pantry, plans and spending straight away. Backups are cleared within 30 days. This can&apos;t be undone.
           </T>
           {!confirmDelete ? (
             <Button label="Delete account" kind="danger" small onPress={() => setConfirmDelete(true)} style={{ marginTop: space.lg, alignSelf: 'flex-start' }} />

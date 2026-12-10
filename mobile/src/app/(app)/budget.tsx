@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View, Platform, useWindowDimensions } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { Button, Card, Chip, Empty, Field, Loading, Meter, Notice, Screen, Section, Segmented, T } from '@/components/ui';
 import { weeklyPence } from '@/components/profileForm';
 import { api } from '@/lib/api';
@@ -7,7 +7,7 @@ import { useApi } from '@/lib/useApi';
 import { useAuth } from '@/lib/auth';
 import { dayDate, money, shortDate, todayIso } from '@/lib/format';
 import { CHAINS, chainName } from '@/lib/meta';
-import { colors, radius, space } from '@/theme';
+import { colors, space } from '@/theme';
 
 type Entry = { id: string; amountPence: number; description: string; chain: string | null; date: string };
 type Budget = { weekStart: string; weekEnd: string; weeklyLimitPence: number; spentPence: number; remainingPence: number; entries: Entry[]; history: { weekStart: string; spentPence: number }[] };

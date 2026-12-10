@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
@@ -30,14 +30,13 @@ export default function RecipeScreen() {
   const cooking = useCooking((p) => plan.setData({ plan: p }));
   const nutrition = useApi<{ nutrition: { perServing: { kcal: number; protein: number; carbs: number; fat: number; fibre: number }; servings: number; coverage: number } }>(`/api/recipes/${id}/nutrition`);
   const feedback = useApi<{ liked: string[]; disliked: string[] }>('/api/feedback');
-  const [liked, setLiked] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (feedback.data) setLiked(feedback.data.liked.includes(id) ? true : feedback.data.disliked.includes(id) ? false : null);
-  }, [feedback.data, id]);
+  const saved = feedback.data ? (feedback.data.liked.includes(id) ? true : feedback.data.disliked.includes(id) ? false : null) : null;
+  const [choice, setChoice] = useState<{ id: string; liked: boolean | null } | null>(null);
+  const liked = choice?.id === id ? choice.liked : saved;
   const rate = async (v: boolean) => {
     const next = liked === v ? null : v;
-    setLiked(next);
-    await api(`/api/recipes/${id}/feedback`, { method: 'PUT', body: { liked: next } }).catch(() => setLiked(liked));
+    setChoice({ id, liked: next });
+    await api(`/api/recipes/${id}/feedback`, { method: 'PUT', body: { liked: next } }).catch(() => setChoice({ id, liked }));
   };
   const { width } = useWindowDimensions();
   const wide = width >= 900;

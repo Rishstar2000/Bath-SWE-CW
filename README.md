@@ -58,7 +58,7 @@ A modular monolith (decision 1 in the design doc): one Express API, one Expo app
 
 ```
 backend/src
-  routes/            HTTP only. Validates with zod, calls a domain module
+  routes/            HTTP only. Validates with zod, calls domain modules (simple reads may go to services or db)
   domain/            profile, inventory, budget, plan, recipes, daily check
   services/food/     catalogue, prices (Price Source Adapter), allergens (Safety Filter),
                      planner, shoppingList, mealdb, openFoodFacts
@@ -73,7 +73,9 @@ mobile/src
 
 Rules from the dev plan that the code keeps to:
 
-- Only `services/food/prices.js` knows where prices come from. Swap the adapter with `setPriceAdapter()`. The live adapter switches on when `RAPIDAPI_KEY` is set (D6): it lays stored shelf prices from `services/food/livePrices.js` over the sample prices, item by item and shop by shop.
+- No module imports a layer above it: routes, then domain, then services, then db (`lib/` is shared helpers). Routes may skip down a layer (layer bridging). `npm run lint` in `backend/` checks this in CI, along with the two rules below about safety and pricing.
+- The Safety Filter (`services/food/allergens.js`) imports only the food catalogue (D1).
+- Only `services/food/prices.js` knows where prices come from, and nothing else imports `livePrices.js`. Swap the adapter with `setPriceAdapter()`. The live adapter switches on when `RAPIDAPI_KEY` is set (D6): it lays stored shelf prices from `services/food/livePrices.js` over the sample prices, item by item and shop by shop.
 - Spending is written only through `domain/budget.js`.
 - Money is integer pence, dates are ISO `YYYY-MM-DD` in Europe/London, and JSON is camelCase.
 - Diet and allergies live in `health_profiles`, encrypted with AES-256-GCM, stored only with consent and deleted with the account (D3).

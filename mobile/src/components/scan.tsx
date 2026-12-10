@@ -360,7 +360,7 @@ export function ReceiptScan({ onAdded, onClose }: { onAdded: (items: Added[], me
       {result && result.items.length ? (
         <View style={{ marginTop: space.lg }}>
           <T v="bodyStrong" style={{ marginBottom: space.sm }}>
-            Found {result.items.length} food item{result.items.length === 1 ? '' : 's'}. Untick anything you don't want.
+            Found {result.items.length} food item{result.items.length === 1 ? '' : 's'}. Untick anything you don&apos;t want.
           </T>
           <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, overflow: 'hidden' }}>
             {result.items.map((i, idx) => {

@@ -12,7 +12,7 @@ export function IosInstallSteps() {
   return (
     <View style={{ gap: 4, marginTop: space.sm }}>
       <T v="small">1. In Safari, tap the Share button (the square with an arrow).</T>
-      <T v="small">2. Tap "Add to Home Screen", then "Add".</T>
+      <T v="small">2. Tap &quot;Add to Home Screen&quot;, then &quot;Add&quot;.</T>
       <T v="small">3. Open Scran from its new icon and turn notifications on here.</T>
     </View>
   );

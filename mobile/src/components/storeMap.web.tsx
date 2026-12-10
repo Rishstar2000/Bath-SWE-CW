@@ -41,6 +41,8 @@ export default function StoreMap({ center, stores, selectedId, route, onSelect, 
       map.current?.remove();
       map.current = null;
     };
+    // The map is built once. Later centre changes pan it in the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

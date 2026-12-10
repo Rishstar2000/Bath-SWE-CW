@@ -76,7 +76,7 @@ function summariseExclusions(excluded) {
   }).sort((a, b) => b.recipes - a.recipes);
 }
 
-export async function createPlan(userId, { seed = Date.now() % 100000, keep = [] } = {}) {
+export async function createPlan(userId, { seed = Date.now() % 100000 } = {}) {
   const started = Date.now();
   const profile = await getProfile(userId);
   const [{ safe, excluded, total }, inventory, { budgetForList }] = await Promise.all([safeRecipesFor(profile), listInventory(userId), listBudget(userId)]);
@@ -282,7 +282,9 @@ export async function unmarkCooked(userId, recipeId) {
     ...d,
     meals: d.meals.map((m) => {
       if (m.recipeId !== recipeId || !m.cooked) return m;
-      const { cooked, removedItems, ...rest } = m;
+      const rest = { ...m };
+      delete rest.cooked;
+      delete rest.removedItems;
       return rest;
     }),
   }));

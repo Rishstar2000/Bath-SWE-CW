@@ -93,7 +93,7 @@ export default function Today() {
             </T>
             {data.hasPlan && data.planCostPence != null ? (
               <T v="small" color={colors.inkSoft} tabular>
-                This week's plan costs about {money(data.planCostPence)} to shop for.
+                This week&apos;s plan costs about {money(data.planCostPence)} to shop for.
               </T>
             ) : null}
           </Card>

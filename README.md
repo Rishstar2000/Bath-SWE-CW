@@ -106,12 +106,12 @@ POST /auth/signup  POST /auth/login  GET /auth/me
 GET|PUT|DELETE /profile         GET /profile/export
 GET|POST /inventory   PATCH|DELETE /inventory/:id   GET /inventory/expiring
 GET|PUT /budget       POST /budget/spending   DELETE /budget/spending/:id
-GET|POST /plan        POST /plan/swap         GET /recipes/:id
+GET|POST /plan        POST /plan/swap   POST /plan/cooked   GET /recipes/:id   POST /recipes/warm
 GET /shopping-list?chain=   POST /shopping-list/bought
 GET /food/products?q=  GET /food/prices?item=  GET /food/discounts?chains=
 GET /stores/nearby?lat=&lng=&radius=   GET /stores/route?fromLat=&fromLng=&toLat=&toLng=&mode=foot|bike
 GET /notifications  POST /notifications/read|subscribe|unsubscribe|check|test  GET /notifications/vapid
-GET /dashboard      GET /cron/daily (Bearer CRON_SECRET)   GET /health
+GET /dashboard      GET /cron/daily (Bearer CRON_SECRET)   GET /health   GET /meta (allergens, diets, chains)
 GET /nutrition      PUT /me/nutrition-targets   GET /recipes/:id/nutrition
 GET /feedback       PUT /recipes/:id/feedback {liked: true|false|null}
 GET /products/barcode/:code   POST /inventory/receipt {text}   POST /inventory/batch
